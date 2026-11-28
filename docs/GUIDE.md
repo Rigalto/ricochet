@@ -297,13 +297,14 @@ node ricochet/tools/doc.mjs components
 ```
 
 where `components` is the folder of your sources (several folders may be given). The pages are written in
-`docs/api/` of your application. Three options may come before the folders:
+`docs/api/` of your application. Four options may come before the folders:
 
 | Option | Effect |
 | --- | --- |
 | `--lang fr` | The fixed texts of the pages (headings, tables, « extends »…) in French; English by default. |
 | `--documented` | Only the classes that have a `/** */` block: the others are left out, without a warning — useful while older code is being converted. |
 | `--guides docs` | The Markdown files of that folder (not its subfolders) are added to the index as guides (kind `g`, group `guides`), with their title (first heading) and their first sentence. They must be written in [Ricochet Markdown](MARKDOWN.md) to be shown by `markdownToHtml()`. |
+| `--search` | Also writes `docs/api/search.json`: for each page of the index (its `p`), its search terms separated by spaces, ready for a [`SearchIndex`](api/search.module.md). The terms come from the name, the element, the descriptions and the tags of the class or module, of its methods and exports, and from the whole text of a guide — not from the fixed texts of the pages; the stop words are those of `--lang`, and a name in camelCase also gives its parts (`observeItems`: `observe`, `items`). |
 
 In VSCode, a build task (`Ctrl+Shift+B`) can run the tool and show its warnings in the Problems panel, with a link to
 the source line: see `.vscode/tasks.json` in Ricochet, whose `problemMatcher` reads the lines

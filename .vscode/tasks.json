@@ -6,7 +6,7 @@
     {
       "label": "Ricochet: generate documentation",
       "type": "shell",
-      "command": "node tools/doc.mjs --guides docs",
+      "command": "node tools/doc.mjs --guides docs --search",
       "group": {"kind": "build", "isDefault": true},
       "presentation": {"reveal": "silent", "revealProblems": "onProblem"},
       "problemMatcher": {

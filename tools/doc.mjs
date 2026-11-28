@@ -13,6 +13,8 @@
 //   --lang fr        the fixed texts of the pages in French (default: en)
 //   --documented     only the classes that have a /** */ block (the others are ignored, without a warning)
 //   --guides <dir>   the Markdown files of that folder (not its subfolders) are added to the index as guides
+//   --search         also writes docs/api/search.json: the search terms of every page of the index
+//                    (`{"<page>": "term term …"}`, the key being `p` of the index), for a `SearchIndex`
 //
 // What is documented:
 // - every class (`class Name extends Base`), with the /** */ block right above it, its documented methods,
@@ -21,22 +23,31 @@
 // The name, the parent class and the exports are read from the code, not from the comments.
 // The group is the first folder under the source directory, unless a `@category` tag says otherwise.
 //
-// No dependency: Node 20 or later.
+// The search terms (`--search`): the name, the element, the descriptions and the tags of the class or module, of its
+// methods and exports (their names too), the whole text of a guide; reduced by `markdownToText`, cut by `searchTerms`
+// with the stop words of the language (`STOP_WORDS_EN`, `STOP_WORDS_FR`); a name in camelCase also gives its parts
+// (`observeItems`: `observe`, `items`). The fixed texts of the pages (titles, tables) are not searched.
+//
+// No dependency but Ricochet itself (its utilities, found next to this tool): Node 20 or later.
 
 import {readdirSync, readFileSync, writeFileSync, mkdirSync, rmSync} from 'node:fs'
+import {markdownToText} from '../src/utils/markdown.mjs'
+import {STOP_WORDS_EN, STOP_WORDS_FR, searchTerms} from '../src/utils/search.mjs'
 import {join, relative, sep, posix} from 'node:path'
 
 const ROOT = process.cwd()
 const OUT = join(ROOT, 'docs', 'api')
 
 // the command line: options, then the source folders
-const options = {lang: 'en', documented: false, guides: null}
+const options = {lang: 'en', documented: false, guides: null, search: false}
 const sources = []
 for (let a = 2; a < process.argv.length; a++) {
   const arg = process.argv[a]
   if (arg === '--lang') {
     a += 1
     options.lang = process.argv[a]
+  } else if (arg === '--search') {
+    options.search = true
   } else if (arg === '--documented') {
     options.documented = true
   } else if (arg === '--guides') {
@@ -389,9 +400,36 @@ const readGuides = dir => readdirSync(join(ROOT, dir), {withFileTypes: true})
     const title = /^# (.+)$/m.exec(text)?.[1].trim() ?? entry.name.replace(/\.md$/, '')
     const body = text.replace(/^# .+$/m, '').trimStart()
     return {n: title, k: 'g', e: '', g: 'guides', s: relative(ROOT, path).split(sep).join(posix.sep),
-      p: relative(OUT, path).split(sep).join(posix.sep), t: '', d: summaryOf(body)}
+      p: relative(OUT, path).split(sep).join(posix.sep), t: '', d: summaryOf(body), text}
   })
   .sort((a, b) => a.n.localeCompare(b.n))
+
+// ---------------------------------------------------------------- the search terms
+
+const STOP_WORDS = {en: STOP_WORDS_EN, fr: STOP_WORDS_FR}
+
+// the texts of a doc block: its description, and for each tag its name, its type and its text
+const blockTexts = doc => doc === null || doc === undefined ? []
+  : [doc.description, ...doc.tags.flatMap(t => [t.name, t.type, t.text])]
+
+// a name in camelCase or PascalCase also gives its parts: `observeItems` → `observeItems observe Items`
+const withParts = text => text.replace(/[A-Za-z][a-z0-9]*[A-Z][A-Za-z0-9]*/g, word =>
+  `${word} ${word.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')}`)
+
+/**
+ * The search terms of a text (Markdown), in the language of the pages.
+ * @param {string[]} texts - The texts.
+ * @returns {string} The terms, separated by spaces.
+ */
+const termsOf = texts => searchTerms(withParts(markdownToText(texts.filter(Boolean).join('\n\n'))),
+  {stopWords: STOP_WORDS[options.lang]}).join(' ')
+
+// the search terms of a class or a module
+const entityTerms = entity => termsOf([
+  entity.name, elementOf(entity), ...blockTexts(entity.doc),
+  ...(entity.methods ?? []).flatMap(m => [m.name, ...blockTexts(m.doc)]),
+  ...(entity.exports ?? []).flatMap(e => [e.name, ...blockTexts(e.doc)])
+])
 
 // file name of the page of an entity
 const pageOf = entity => entity.kind === 'm' ? `${entity.name}.module.md` : `${entity.name}.md`
@@ -425,8 +463,16 @@ for (const entity of entities) {
 }
 const index = entities.map(e => ({n: e.name, k: e.kind, e: e.extends, g: e.group, s: e.file, p: pageOf(e),
   t: e.kind === 'c' ? elementOf(e) : '', d: summaryOf(e.doc?.description)}))
-if (options.guides !== null) { index.push(...readGuides(options.guides)) }
+const guides = options.guides === null ? [] : readGuides(options.guides)
+index.push(...guides.map(({text, ...entry}) => entry))
 writeFileSync(join(OUT, 'index.json'), `${JSON.stringify(index)}\n`)
+if (options.search) {
+  const search = Object.fromEntries([
+    ...entities.map(e => [pageOf(e), entityTerms(e)]),
+    ...guides.map(g => [g.p, termsOf([g.n, g.text])])
+  ])
+  writeFileSync(join(OUT, 'search.json'), `${JSON.stringify(search)}\n`)
+}
 writeFileSync(join(OUT, 'README.md'), indexMarkdown(entities))
 
 for (const w of warnings) { console.warn(`warning  ${w}`) }

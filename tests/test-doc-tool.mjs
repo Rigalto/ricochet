@@ -89,8 +89,29 @@ describe('DocTool — the options', () => {
     text.includes('| attribut | `size` | entrée |') && text.includes('| événement | `cardOpened` | sortie |'))
   assert('--lang fr: the methods', text.includes('## Méthodes') && text.includes('**Produit** `number` A step.'))
   assert('--lang fr: the list', page('README.md').includes('entrées, générées par'))
+  assert('no search terms without --search', !exists('search.json'))
   rmSync(root, {recursive: true, force: true})
   let failed = false
   try { run(['--lang', 'xx']) } catch { failed = true }
   assert('an unknown language stops the tool', failed)
+})
+
+describe('DocTool — the search terms', () => {
+  const {root, page, index} = run(['--guides', 'docs', '--search'])
+  const search = JSON.parse(page('search.json'))
+  assert('one entry per page of the index, by its page', Object.keys(search).sort().join() === index.map(e => e.p).sort().join())
+  const card = search['DemoCard.md'].split(' ')
+  assert('a class: its name, its element, its description, its tags, its methods', ['democard', 'demo', 'card', 'guide', 'second', 'size',
+    'cardopened', 'opened', 'opens', 'step', 'open'].every(term => card.some(t => t.startsWith(term))) && card.includes('democard'))
+  assert('… camelCase: the parts too', card.includes('cardopened') && card.includes('opened'))
+  assert('… without the stop words nor the fixed texts of the pages', !card.includes('the') && !card.includes('interface') && !card.includes('methods') &&
+    !card.includes('extends') && !card.includes('wcomponent'))
+  assert('… without the addresses of the links', !card.some(t => t.startsWith('guide.md') || t === 'md'))
+  assert('a module: its exports', ['helpers', 'adds', 'numbers', 'add'].every(term => search['helpers.module.md'].split(' ').some(t => t.startsWith(term))))
+  assert('a guide: its whole text', search['../GUIDE.md'] === 'demo first one second sentence using')
+  rmSync(root, {recursive: true, force: true})
+  const fr = run(['--lang', 'fr', '--search'])
+  const terms = JSON.parse(fr.page('search.json'))['DemoCard.md'].split(' ')
+  assert('--lang fr: the French stop words', terms.includes('the') && terms.includes('and') && terms.includes('democard'))
+  rmSync(fr.root, {recursive: true, force: true})
 })
