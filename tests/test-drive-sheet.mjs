@@ -3,8 +3,9 @@
 
 // tests/test-drive-sheet.mjs — node tests/run.mjs DriveSheet
 // A table in a Google spreadsheet (adapters/drive-sheet.mjs), with a fake Drive and Sheets, a fake account and a local
-// copy in memory: the creation of the folders and of the spreadsheet, the reading, the local copy, the changes merged
-// with the spreadsheet, the columns and rows added by hand, the wait without connection, forget().
+// copy in memory: the creation of the folders and of the spreadsheet, the reading, the local copy, the rows changed
+// written alone (their lines kept), the changes merged with the spreadsheet, the columns and rows added by hand, the
+// wait without connection, forget().
 
 import {describe, assert, captureConsole, releaseConsole} from './kernel.mjs'
 import {DriveSheet} from '../src/adapters/drive-sheet.mjs'
@@ -44,7 +45,36 @@ class FakeGoogle {
     if (file === undefined || file.deleted) { throw Object.assign(new Error('Requested entity was not found.'), {status: 404}) }
     const rest = sheet[2]
     if (rest === '' && method === 'GET') {
-      return {sheets: Object.keys(file.tabs).map((title, index) => ({properties: {sheetId: index * 7}}))}
+      return {sheets: Object.keys(file.tabs).map((title, index) => ({properties: {sheetId: index * 7, title}}))}
+    }
+    // a range 'tab'!A2:F2 → [tab, first line (1 = the headers), first column (0)]
+    const cell = text => {
+      const [, tab, column, line] = /^'?((?:[^'\\]|\\.)*?)'?!([A-Z]+)(\d+)/.exec(text)
+      return [tab.replaceAll("\\'", "'"), Number(line), [...column].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1]
+    }
+    const write = (tab, line, column, values) => values.forEach((cells, y) => {
+      tab[line - 1 + y] = tab[line - 1 + y] ?? []
+      cells.forEach((value, x) => { tab[line - 1 + y][column + x] = value })
+    })
+    if (rest === '/values:batchUpdate' && method === 'POST') {
+      file.version = (file.version ?? 1) + 1
+      this.lastInput = body.valueInputOption
+      for (const {range, values} of body.data) {
+        const [tab, line, column] = cell(range)
+        write(file.tabs[tab], line, column, values)
+      }
+      return {}
+    }
+    const append = /^\/values\/(.+):append$/.exec(rest)
+    if (append !== null && method === 'POST') {
+      file.version = (file.version ?? 1) + 1
+      const [tabName, from] = cell(decodeURIComponent(append[1]))
+      const tab = file.tabs[tabName]
+      // as Google: after the last line holding a value, from the line asked
+      let line = from
+      while (tab.slice(line - 1).some(cells => cells?.some(value => value !== '' && value !== undefined))) { line++ }
+      write(tab, line, 0, body.values)
+      return {updates: {updatedRange: `'${tabName}'!A${line}:Z${line + body.values.length - 1}`}}
     }
     if (rest === ':batchUpdate') {
       file.version = (file.version ?? 1) + 1
@@ -55,6 +85,12 @@ class FakeGoogle {
           file.frozen = request.updateSheetProperties.properties.gridProperties.frozenRowCount
         }
         if (request.addSheet) { file.tabs[request.addSheet.properties.title] = [] }
+        if (request.deleteDimension) {
+          const {sheetId, startIndex, endIndex} = request.deleteDimension.range
+          const title = Object.keys(file.tabs).find((t, index) => index * 7 === sheetId)
+          file.tabs[title].splice(startIndex, endIndex - startIndex)
+          this.deleted = (this.deleted ?? 0) + 1
+        }
       }
       return {}
     }
@@ -181,14 +217,14 @@ await describe('DriveSheet — changes', async () => {
   const tab = google.tab()
   assert('the tab written: the headers of the user kept', tab[0].join() === 'id,Étiquette,Titre,Avancement,Mots,Note')
   assert('… a1 replaced, its cell of the user kept', tab[1].join() === 'a1,Un,Premier\\, revu,true,14,à voir'.replace('\\', ''))
-  assert('… a2 deleted, a3 added, the row without key at the end', tab[2][0] === 'a3' && tab[3][1] === 'sans clé' && tab.length === 4)
+  assert('… a2 deleted (its line taken out), a3 added after the last line', tab[2][1] === 'sans clé' && tab[3][0] === 'a3' && tab.length === 4)
   assert('the rows in memory: the column of the user, without the row without key', sheet.rows.length === 2 && sheet.rows[0].Note === 'à voir' &&
     sheet.headers.at(-1) === 'Note')
   // a row changed in the spreadsheet and not here: kept
-  google.tab()[2][2] = 'Changé ailleurs'
+  google.tab()[3][2] = 'Changé ailleurs'
   await sheet.put({...sheet.rows[0], Mots: 20})
   await sleep(60)
-  assert('a row changed only in the spreadsheet keeps its version', google.tab()[2][2] === 'Changé ailleurs' && google.tab()[1][4] === 20)
+  assert('a row changed only in the spreadsheet keeps its version', google.tab()[3][2] === 'Changé ailleurs' && google.tab()[1][4] === 20)
   assert('… and comes into memory', sheet.rows[1].Titre === 'Changé ailleurs')
   // a shorter tab: the cells beyond are emptied
   await sheet.remove('a3')
@@ -265,7 +301,7 @@ await describe('DriveSheet — deleted spreadsheet, renamed tab, failures, forge
   await second.sheet.create(ROWS)
   const realRequest = account.request
   let fail = true
-  second.account.request = (url, options) => fail && options?.method === 'PUT' ? Promise.reject(new Error('offline')) : realRequest(url, options)
+  second.account.request = (url, options) => fail && options?.method === 'POST' && url.includes('/values') ? Promise.reject(new Error('offline')) : realRequest(url, options)
   captureConsole()
   await second.sheet.put({id: 'a9', Étiquette: 'Neuf'})
   await sleep(40)
@@ -337,7 +373,7 @@ await describe('DriveSheet — sending without reading', async () => {
   google.calls.length = 0
   await sheet.put({id: 'a3', Étiquette: 'Trois'})
   await sleep(60)
-  assert('changed only here: written without reading', reads() === 0 && google.calls.filter(c => c.startsWith('PUT')).length === 1 &&
+  assert('changed only here: written without reading', reads() === 0 && google.calls.filter(c => c.startsWith('POST /v4')).length === 1 &&
     sheet.pending.length === 0)
   google.calls.length = 0
   await sheet.put({id: 'a1', Étiquette: 'Un, revu'})
@@ -358,4 +394,66 @@ await describe('DriveSheet — sending without reading', async () => {
   const ids = google.tab().slice(1).map(line => line[0]).join()
   assert('changed elsewhere: read, merged, written: nothing lost', merged === 1 && ids === 'a1,a2,a3,b1,a4' &&
     sheet.rows.map(r => r.id).join() === 'a1,a2,a3,b1,a4')
+})
+
+await describe('DriveSheet — only the rows changed are written', async () => {
+  const google = new FakeGoogle()
+  const {sheet, local} = make({google})
+  await sheet.load()
+  await sheet.create([...ROWS, {id: 'a3', Étiquette: 'Trois'}, {id: 'a4', Étiquette: 'Quatre'}])
+  const writes = () => google.calls.filter(c => /^(PUT|POST) \/v4/.test(c))
+  google.calls.length = 0
+  await sheet.put({...sheet.rows[2], Titre: 'Changé'})
+  await sleep(60)
+  assert('a row changed: its line only, one request', writes().join() === 'POST /v4/spreadsheets/s4/values:batchUpdate' &&
+    google.tab()[3].join() === 'a3,Trois,Changé,,' && google.tab()[1][1] === 'Un')
+  google.calls.length = 0
+  await sheet.put({id: 'a5', Étiquette: 'Cinq'})
+  await sheet.put({id: 'a6', Étiquette: 'Six'})
+  await sleep(60)
+  assert('new rows: after the last line, one request', writes().length === 1 && writes()[0].includes(':append') &&
+    google.tab().slice(5).map(line => line[0]).join() === 'a5,a6')
+  google.calls.length = 0
+  await sheet.remove('a2')
+  await sheet.remove('a4')
+  await sheet.put({id: 'a6', Étiquette: 'Six, revu'})
+  await sleep(60)
+  assert('deleted rows: their lines taken out, in one request; then the changed row on its new line', writes().length === 2 &&
+    writes()[0].endsWith(':batchUpdate') && !writes()[0].includes('values') && google.deleted === 2 &&
+    google.tab().slice(1).map(line => line[0]).join() === 'a1,a3,a5,a6' && google.tab()[4][1] === 'Six, revu')
+  assert('… the tab id asked once', google.calls.filter(c => c === 'GET /v4/spreadsheets/s4').length === 1)
+  assert('the lines kept in the local copy', local.map.get("SweetHome/data/l'univers/prg-not/fiches").lines.join() === 'a1,a3,a5,a6')
+  // the user sorts the tab by hand and adds a column: read again, the lines of the rows found again
+  const tab = google.tab()
+  const sorted = [tab[0], tab[4], tab[2], tab[1], tab[3]]
+  tab.splice(0, tab.length, ...sorted)
+  tab[0][5] = 'Note'
+  google.calls.length = 0
+  await sheet.put({...sheet.rows.find(r => r.id === 'a3'), Mots: 3})
+  await sleep(60)
+  assert('sorted by hand: read, then the row written on its new line', google.tab()[2].slice(0, 5).join() === 'a3,Trois,Changé,,3' &&
+    google.tab().slice(1).map(line => line[0]).join() === 'a6,a3,a1,a5')
+  // a new column of the application, a wide table
+  const wide = Array.from({length: 30}, (_, i) => `c${i}`)
+  const many = make({google, columns: ['id', ...wide]})
+  await many.sheet.pull()
+  google.calls.length = 0
+  await many.sheet.put({id: 'a1', c29: 'last'})
+  await sleep(60)
+  assert('columns added by the application: the headers written too; columns beyond Z', google.tab()[0].length === 36 && google.tab()[0][35] === 'c29' &&
+    google.tab()[3][35] === 'last' && google.calls.filter(c => c.endsWith('values:batchUpdate')).length === 1)
+  // a local copy of a former version, without the lines: the whole tab written once
+  const record = local.map.get("SweetHome/data/l'univers/prg-not/fiches")
+  delete record.lines
+  record.version = String(google.files.get('s4').version) // not changed elsewhere: not read again
+  record.pending = {}
+  local.map.set("SweetHome/data/l'univers/prg-not/fiches", record)
+  const former = make({google, local})
+  await former.sheet.load()
+  google.calls.length = 0
+  await former.sheet.put({id: 'a7', Étiquette: 'Sept'})
+  await sleep(60)
+  assert('without the lines (a former local copy): the whole tab written, then the lines known', google.calls.some(c => c.startsWith('PUT /v4')) &&
+    !google.calls.some(c => c.includes('/values/') && c.startsWith('GET')) &&
+    local.map.get("SweetHome/data/l'univers/prg-not/fiches").lines.includes('a7'))
 })

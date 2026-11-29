@@ -51,7 +51,8 @@ their parent.
 ## Changes
 
 `put(row)` (a new row, or a row replaced: same key) and `remove(key)` change the local copy at once, then the tab
-a few seconds later (`uploadDelay`), the whole tab in one request. Before, Drive gives the state of the spreadsheet:
+a few seconds later (`uploadDelay`): only the rows changed, put on their line, the new rows after the last line, the
+deleted rows taken out of the tab (one request for each of these three). Before, Drive gives the state of the spreadsheet:
 one in the trash is not written (the changes wait); one changed elsewhere since this copy was read or written
 (another window, another computer, by hand: its version is another one) is read again first, and the rows changed
 here replace its rows. A row changed in the spreadsheet and not here keeps the version of the spreadsheet; the last
@@ -78,8 +79,10 @@ in Drive are kept).
 
 ## Limits
 
-A cell holds 50 000 characters at most: a longer text is refused by Google, and the sending fails. The whole tab
-is written at each sending: the adapter suits tables of some hundreds of rows.
+A cell holds 50 000 characters at most: a longer text is refused by Google, and the sending fails. The lines of
+the rows in the tab are kept with the local copy (read with the tab, changed by the sendings): a sending writes the
+rows changed only, whatever the size of the table. The whole tab is written by `create()`, and when the lines are
+not known (a local copy of a former version of the adapter).
 
 ## Interface
 

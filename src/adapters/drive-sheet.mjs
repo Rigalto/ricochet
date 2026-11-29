@@ -51,7 +51,8 @@
  * ## Changes
  *
  * `put(row)` (a new row, or a row replaced: same key) and `remove(key)` change the local copy at once, then the tab
- * a few seconds later (`uploadDelay`), the whole tab in one request. Before, Drive gives the state of the spreadsheet:
+ * a few seconds later (`uploadDelay`): only the rows changed, put on their line, the new rows after the last line, the
+ * deleted rows taken out of the tab (one request for each of these three). Before, Drive gives the state of the spreadsheet:
  * one in the trash is not written (the changes wait); one changed elsewhere since this copy was read or written
  * (another window, another computer, by hand: its version is another one) is read again first, and the rows changed
  * here replace its rows. A row changed in the spreadsheet and not here keeps the version of the spreadsheet; the last
@@ -78,8 +79,10 @@
  *
  * ## Limits
  *
- * A cell holds 50 000 characters at most: a longer text is refused by Google, and the sending fails. The whole tab
- * is written at each sending: the adapter suits tables of some hundreds of rows.
+ * A cell holds 50 000 characters at most: a longer text is refused by Google, and the sending fails. The lines of
+ * the rows in the tab are kept with the local copy (read with the tab, changed by the sendings): a sending writes the
+ * rows changed only, whatever the size of the table. The whole tab is written by `create()`, and when the lines are
+ * not known (a local copy of a former version of the adapter).
  *
  * @module drive-sheet
  * @category adapters
@@ -96,6 +99,13 @@ const FOLDER_TYPE = 'application/vnd.google-apps.folder'
 const SHEET_TYPE = 'application/vnd.google-apps.spreadsheet'
 const DATABASE = 'ricochet-sheets' // the database of the local copies, when the application gives none
 const STORE = 'tables'
+
+// the name of a column of a spreadsheet: 1 → A, 26 → Z, 27 → AA
+const columnName = number => {
+  let name = ''
+  for (let n = Math.max(1, number); n > 0; n = Math.floor((n - 1) / 26)) { name = String.fromCharCode(65 + ((n - 1) % 26)) + name }
+  return name
+}
 
 // a name in a query of Drive
 const quote = text => `'${text.replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`
@@ -193,7 +203,7 @@ export class DriveSheet {
   #source
   #uploadDelay
   #retryDelay
-  #record = null // the local copy: {rows, headers, extra, fileId, version, height, width, pending: {key: row|null}}
+  #record = null // the local copy: {rows, headers, extra, fileId, version, height, width, lines, sheetId, pending: {key: row|null}}
   #reading = null // the local copy being read (promise)
   #running = null // the sending in progress (promise), one at a time
   #pulling = null // the reading in progress (promise): a reading and a sending never overlap
@@ -341,7 +351,7 @@ export class DriveSheet {
       }}]},
       source: 'drive'
     })
-    Object.assign(record, {fileId: file.id, version: null, headers: [...this.#columns], extra: [], height: 0, width: 0, pending: {}})
+    Object.assign(record, {fileId: file.id, version: null, headers: [...this.#columns], extra: [], height: 0, width: 0, lines: null, sheetId: null, pending: {}})
     record.rows = rows.map(row => this.#clean(row))
     await this.#writeTab(record)
     record.version = await this.#version(file.id).catch(() => null)
@@ -440,7 +450,11 @@ export class DriveSheet {
 
   // ---------------------------------------------------------------- inside
 
-  #empty () { return {rows: [], headers: [...this.#columns], extra: [], fileId: null, version: null, height: 0, width: 0, pending: {}} }
+  // lines: the key of each line of the tab after the headers ('' for a line without key), null when not known;
+  // sheetId: the identifier of the tab in the spreadsheet (to delete lines), null when not known
+  #empty () {
+    return {rows: [], headers: [...this.#columns], extra: [], fileId: null, version: null, height: 0, width: 0, lines: null, sheetId: null, pending: {}}
+  }
 
   #listen () {
     if (this.#listening) { return }
@@ -507,7 +521,7 @@ export class DriveSheet {
       .map(row => pending[row[this.#key]] === undefined ? row : {...row, ...pending[row[this.#key]]})
     const known = new Set(remote.rows.map(row => row[this.#key]))
     for (const [key, row] of Object.entries(pending)) { if (row !== null && !known.has(key)) { rows.push(row) } }
-    Object.assign(record, {rows, headers: remote.headers, extra: remote.extra, height: remote.height, width: remote.width})
+    Object.assign(record, {rows, headers: remote.headers, extra: remote.extra, height: remote.height, width: remote.width, lines: remote.lines, sheetId: null})
   }
 
   // the readings in progress done (failed or not)
@@ -515,7 +529,7 @@ export class DriveSheet {
     while (this.#pulling !== null) { await this.#pulling.catch(() => {}) }
   }
 
-  // sends the changes that wait: the tab read again, merged, written
+  // sends the changes that wait: the tab read again when changed elsewhere, merged; the rows changed written
   async #send () {
     const record = this.#record
     const pending = {...record.pending}
@@ -531,7 +545,7 @@ export class DriveSheet {
       if (remote === null) { throw new Error('the spreadsheet does not exist any more') }
       this.#take(remote)
     }
-    await this.#writeTab(record)
+    if (Array.isArray(record.lines)) { await this.#writeRows(record, pending) } else { await this.#writeTab(record) }
     record.version = await this.#version(record.fileId).catch(() => null)
     // the rows sent are no longer pending, unless they changed again meanwhile
     for (const [key, row] of Object.entries(pending)) { if (record.pending[key] === row) { delete record.pending[key] } }
@@ -539,7 +553,7 @@ export class DriveSheet {
     this.#registry.report(this.#source, {count: Object.keys(record.pending).length, state: 'saving', saved: true})
   }
 
-  // the tab: {rows, headers, extra (rows without key, as arrays), height, width}; null when the spreadsheet is gone
+  // the tab: {rows, headers, extra (rows without key), height, width, lines}; null when the spreadsheet is gone
   async #readTab (fileId) {
     let answer
     try {
@@ -552,7 +566,7 @@ export class DriveSheet {
         await this.#account.request(`${SHEETS}/${fileId}:batchUpdate`, {
           method: 'POST', body: {requests: [{addSheet: {properties: {title: this.#tab, gridProperties: {frozenRowCount: 1}}}}]}, source: 'drive'
         })
-        return {rows: [], headers: [...this.#columns], extra: [], height: 0, width: 0}
+        return {rows: [], headers: [...this.#columns], extra: [], height: 0, width: 0, lines: []}
       }
       throw error
     }
@@ -562,11 +576,13 @@ export class DriveSheet {
     const headers = [...known, ...this.#columns.filter(column => !known.includes(column))]
     const rows = []
     const extra = []
+    const lines = []
     for (const line of values.slice(1)) {
       const row = {}
       written.forEach((header, index) => { if (header !== '') { row[header] = line[index] ?? '' } })
       for (const header of headers) { row[header] = row[header] ?? '' }
       const key = `${row[this.#key]}`
+      lines.push(key)
       if (key === '') {
         if (line.some(value => value !== '' && value !== null)) { extra.push(row) }
         continue
@@ -574,7 +590,7 @@ export class DriveSheet {
       row[this.#key] = key
       rows.push(row)
     }
-    return {rows, headers, extra, height: values.length, width: written.length}
+    return {rows, headers, extra, height: values.length, width: written.length, lines}
   }
 
   // the whole tab, in one request: the cells beyond the new size are emptied
@@ -589,6 +605,68 @@ export class DriveSheet {
     })
     record.height = lines.length
     record.width = headers.length
+    record.lines = [...record.rows.map(row => row[this.#key]), ...record.extra.map(() => '')]
+  }
+
+  // the rows changed only: the deleted lines taken out (from the last), the rows changed written on their lines (and
+  // the headers when columns were added), the new rows after the last line; at most three requests
+  async #writeRows (record, pending) {
+    const {headers, lines} = record
+    const tab = quote(this.#tab)
+    const last = columnName(headers.length)
+    const cells = row => headers.map(header => row[header] ?? '')
+    const gone = []
+    lines.forEach((key, index) => { if (key !== '' && pending[key] === null) { gone.push(index) } })
+    if (gone.length > 0) {
+      record.sheetId = record.sheetId ?? await this.#sheetId(record.fileId)
+      gone.reverse()
+      await this.#account.request(`${SHEETS}/${record.fileId}:batchUpdate`, {
+        method: 'POST',
+        body: {requests: gone.map(index => ({deleteDimension: {range: {sheetId: record.sheetId, dimension: 'ROWS', startIndex: index + 1, endIndex: index + 2}}}))},
+        source: 'drive'
+      })
+      for (const index of gone) { lines.splice(index, 1) }
+      record.height = Math.max(lines.length + 1, record.height - gone.length)
+    }
+    const data = headers.length > record.width ? [{range: `${tab}!A1:${last}1`, values: [headers]}] : []
+    const rows = new Map(record.rows.map(row => [row[this.#key], row]))
+    const added = []
+    for (const [key, change] of Object.entries(pending)) {
+      const row = rows.get(key)
+      if (change === null || row === undefined) { continue }
+      let found = false
+      lines.forEach((line, index) => {
+        if (line !== key) { return }
+        found = true
+        data.push({range: `${tab}!A${index + 2}:${last}${index + 2}`, values: [cells(row)]})
+      })
+      if (!found) { added.push(row) }
+    }
+    if (data.length > 0) {
+      await this.#account.request(`${SHEETS}/${record.fileId}/values:batchUpdate`, {
+        method: 'POST', body: {valueInputOption: 'RAW', data}, source: 'drive'
+      })
+    }
+    if (added.length > 0) {
+      const start = lines.length + 2
+      const answer = await this.#account.request(`${SHEETS}/${record.fileId}/values/${encodeURIComponent(`${tab}!A${start}`)}:append`, {
+        method: 'POST', query: {valueInputOption: 'RAW', insertDataOption: 'INSERT_ROWS'}, body: {majorDimension: 'ROWS', values: added.map(cells)}, source: 'drive'
+      })
+      // where Google wrote them (after the last line of the tab)
+      const first = Number(/!\$?[A-Z]+\$?(\d+)/.exec(answer?.updates?.updatedRange ?? '')?.[1] ?? start)
+      while (lines.length < first - 2) { lines.push('') }
+      added.forEach((row, index) => { lines[first - 2 + index] = row[this.#key] })
+    }
+    record.height = Math.max(record.height, lines.length + 1)
+    record.width = Math.max(record.width, headers.length)
+  }
+
+  // the identifier of the tab in the spreadsheet
+  async #sheetId (fileId) {
+    const {sheets = []} = await this.#account.request(`${SHEETS}/${fileId}`, {query: {fields: 'sheets.properties(sheetId,title)'}, source: 'drive'}) ?? {}
+    const sheet = sheets.find(s => s.properties?.title === this.#tab)
+    if (sheet === undefined) { throw new Error(`the tab '${this.#tab}' is not in the spreadsheet`) }
+    return sheet.properties.sheetId
   }
 
   // the version of the spreadsheet in Drive (raised at each change of the file): null when it is deleted or in the
