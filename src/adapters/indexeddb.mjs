@@ -19,7 +19,8 @@
  * in the store `items` of the database, the name of the item as key and its value as value.
  *
  * The database of the application holds the other local data of Ricochet too: the copies of the tables kept in Google
- * spreadsheets (store `tables`, see `DriveSheet`). Each part asks for its stores with `openAppDatabase(name, stores)`:
+ * spreadsheets (store `tables`, see `DriveSheet`) and of the text files kept in Drive (store `texts`, see `DriveText`),
+ * through `recordStore(database, store)`. Each part asks for its stores with `openAppDatabase(name, stores)`:
  * a missing store is created by moving the database to its next version, once, without losing the others. No version
  * number is kept anywhere. A page still running an older code at that moment closes its connection (`versionchange`);
  * if that older code asked for a fixed version, it can no longer open the database, and keeps its items in memory
@@ -88,6 +89,88 @@ export async function openAppDatabase (name, stores) {
       if (error?.name !== 'VersionError' || attempt >= ATTEMPTS) { throw error }
     }
   }
+}
+
+// the records of a store of a database; in memory when IndexedDB is not available
+const makeStore = (database, name, owner) => {
+  let opening = null
+  const memory = new Map()
+  let warned = false
+  const open = () => {
+    if (opening === null) {
+      opening = openAppDatabase(database, [name]).then(db => {
+        // another part of the page, or another tab, adds a store: the connection is opened again at the next use
+        db.onversionchange = () => {
+          db.close()
+          opening = null
+        }
+        return db
+      }, error => {
+        opening = null
+        throw error
+      })
+    }
+    return opening
+  }
+  const run = async (mode, action) => {
+    const db = await open()
+    return new Promise((resolve, reject) => {
+      const transaction = db.transaction(name, mode)
+      const request = action(transaction.objectStore(name))
+      transaction.oncomplete = () => resolve(request.result)
+      transaction.onerror = () => reject(transaction.error)
+    })
+  }
+  const fallback = error => {
+    if (!warned) {
+      warned = true
+      console.warn(`${owner}: IndexedDB is not available (${database}), the local copies stay in memory`, error.message)
+    }
+  }
+  return {
+    async get (name) {
+      try {
+        return await run('readonly', store => store.get(name)) ?? memory.get(name) ?? null
+      } catch (error) {
+        fallback(error)
+        return memory.get(name) ?? null
+      }
+    },
+    async set (name, record) {
+      try {
+        await run('readwrite', store => store.put(record, name))
+      } catch (error) {
+        fallback(error)
+        memory.set(name, record)
+      }
+    },
+    async delete (name) {
+      memory.delete(name)
+      try { await run('readwrite', store => store.delete(name)) } catch (error) { fallback(error) }
+    },
+    async clear () {
+      memory.clear()
+      try { await run('readwrite', store => store.clear()) } catch (error) { fallback(error) }
+    }
+  }
+}
+
+const stores = new Map() // '<database>/<store>' → its records
+
+/**
+ * The records of a store of the database of an application, one record per name: `get(name)` (`null` when missing),
+ * `set(name, record)`, `delete(name)`, `clear()`. The store is created when missing (`openAppDatabase`). Without
+ * IndexedDB, the records stay in memory, with one warning in the console. For the local copies of Ricochet (`tables`
+ * of `DriveSheet`, `texts` of `DriveText`); one object per database and store.
+ * @param {string} database - The name of the database.
+ * @param {string} store - The name of the store.
+ * @param {string} [owner] - The name written in the warning (default `Ricochet`).
+ * @returns {{get: Function, set: Function, delete: Function, clear: Function}}
+ */
+export const recordStore = (database, store, owner = 'Ricochet') => {
+  const key = `${database}/${store}`
+  if (!stores.has(key)) { stores.set(key, makeStore(database, store, owner)) }
+  return stores.get(key)
 }
 
 /**

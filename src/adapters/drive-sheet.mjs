@@ -91,7 +91,7 @@
 
 import {bus} from '../core/bus.mjs'
 import {pendingWrites} from '../core/pending.mjs'
-import {openAppDatabase} from './indexeddb.mjs'
+import {recordStore} from './indexeddb.mjs'
 
 const DRIVE = 'https://www.googleapis.com/drive/v3/files'
 const SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets'
@@ -112,75 +112,8 @@ const quote = text => `'${text.replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'
 
 // ---------------------------------------------------------------- the local copy
 
-// the local copies of the tables of a database, in its store `tables`; in memory when IndexedDB is not available
-const makeCache = database => {
-  let opening = null
-  const memory = new Map()
-  let warned = false
-  const open = () => {
-    if (opening === null) {
-      opening = openAppDatabase(database, [STORE]).then(db => {
-        // another part of the page, or another tab, adds a store: the connection is opened again at the next use
-        db.onversionchange = () => {
-          db.close()
-          opening = null
-        }
-        return db
-      }, error => {
-        opening = null
-        throw error
-      })
-    }
-    return opening
-  }
-  const run = async (mode, action) => {
-    const db = await open()
-    return new Promise((resolve, reject) => {
-      const transaction = db.transaction(STORE, mode)
-      const request = action(transaction.objectStore(STORE))
-      transaction.oncomplete = () => resolve(request.result)
-      transaction.onerror = () => reject(transaction.error)
-    })
-  }
-  const fallback = error => {
-    if (!warned) {
-      warned = true
-      console.warn(`DriveSheet: IndexedDB is not available (${database}), the local copies stay in memory`, error.message)
-    }
-  }
-  return {
-    async get (name) {
-      try {
-        return await run('readonly', store => store.get(name)) ?? memory.get(name) ?? null
-      } catch (error) {
-        fallback(error)
-        return memory.get(name) ?? null
-      }
-    },
-    async set (name, record) {
-      try {
-        await run('readwrite', store => store.put(record, name))
-      } catch (error) {
-        fallback(error)
-        memory.set(name, record)
-      }
-    },
-    async delete (name) {
-      memory.delete(name)
-      try { await run('readwrite', store => store.delete(name)) } catch (error) { fallback(error) }
-    },
-    async clear () {
-      memory.clear()
-      try { await run('readwrite', store => store.clear()) } catch (error) { fallback(error) }
-    }
-  }
-}
-
-const caches = new Map() // database → its local copies
-const sheetCache = database => {
-  if (!caches.has(database)) { caches.set(database, makeCache(database)) }
-  return caches.get(database)
-}
+// the local copies of the tables of a database, in its store `tables`
+const sheetCache = database => recordStore(database, STORE, 'DriveSheet')
 
 const live = new Set() // the tables of the page: forgetAll() empties them too
 

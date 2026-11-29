@@ -300,7 +300,9 @@ palettes and themes, the UI components `rc-*`, unit and browser tests.
    requests to the APIs of Google with its token (`ricochet/adapters/google.mjs`,
    [demo/google.html](demo/google.html)); the configuration items in Drive, with a local copy in IndexedDB
    (`ricochet/adapters/drive-config.mjs`); the tables kept in Google spreadsheets, with a local copy in IndexedDB
-   (`ricochet/adapters/drive-sheet.mjs`); the files of the application in folders of Drive, sent, read, copied, and
+   (`ricochet/adapters/drive-sheet.mjs`), only the rows changed written; the text files kept in Drive, with a local copy
+   in IndexedDB, read only when changed there, merged with a change made elsewhere (`ricochet/adapters/drive-text.mjs`);
+   the files of the application in folders of Drive, sent, read, copied, and
    shown as images (`ricochet/adapters/drive-files.mjs`); the file picker of Google, for the files of the user not
    created by the application (`googleAccount.pick()`); the fields of the records of the application, shown and changed
    by the components with `data-field="table/record/field"`, as an item with `data-item` (`ricochet/core/fields.mjs`:
