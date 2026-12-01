@@ -148,18 +148,21 @@ export class GoogleAccount {
   #renewing = false // a request of a token is open (at most one at a time)
   #writing = false // the account is being written to the store (its secretChanged is ours)
   #waiters = [] // the requests waiting for a token: {resolve, reject}
+  #retryDelay = 1000 // the wait before a reading refused by a server error is sent again
 
   /**
-   * @param {{secretStore: object, oauth: object, picker: object, now: Function}} [options] - `secretStore`: where the
-   *   account is kept (default `secrets`); `oauth`: the object `google.accounts.oauth2` (default: the library of
-   *   Google, loaded by `configure()`); `picker`: the object `google.picker` (default: loaded by the first `pick()`);
-   *   `now`: the clock in milliseconds (default `Date.now`).
+   * @param {{secretStore: object, oauth: object, picker: object, now: Function, retryDelay: number}} [options] -
+   *   `secretStore`: where the account is kept (default `secrets`); `oauth`: the object `google.accounts.oauth2`
+   *   (default: the library of Google, loaded by `configure()`); `picker`: the object `google.picker` (default: loaded
+   *   by the first `pick()`); `now`: the clock in milliseconds (default `Date.now`); `retryDelay`: the wait before a
+   *   reading refused by an error of the servers of Google is sent again, in ms (default 1000).
    */
-  constructor ({secretStore = secrets, oauth = null, picker = null, now = () => Date.now()} = {}) {
+  constructor ({secretStore = secrets, oauth = null, picker = null, now = () => Date.now(), retryDelay = 1000} = {}) {
     this.#store = secretStore
     this.#given = oauth
     this.#picker = picker
     this.#now = now
+    this.#retryDelay = retryDelay
   }
 
   /** `signed-out`, `connected` or `expired`. */
@@ -294,6 +297,10 @@ export class GoogleAccount {
    * @param {string} [options.answer] - How the answer is read: `json` (default; `null` for an empty answer), `text`,
    *   `blob`, or `response` (the `Response` itself, unread: its headers, for instance).
    * @returns {Promise<*>} The answer.
+   *
+   * A refused token (401) waits for a new one, then the request is sent again once. A reading (`GET`) refused by an
+   * error of the servers of Google (500, 502, 503, 504: « Internal error », often just after a creation) is sent again
+   * once, a second later; a change is never sent twice (it may have been made).
    */
   async request (url, {method = 'GET', query = null, body, headers = {}, source = 'google', answer = 'json'} = {}, retried = false) {
     const token = await this.token()
@@ -315,6 +322,10 @@ export class GoogleAccount {
     if (response.status === 401 && !retried) {
       // the token was refused (expired early, or withdrawn): wait for a new one, then send the request again once
       if (this.#account?.token === token) { this.#set({...this.#account, expiresAt: 0}) }
+      return this.request(url, {method, query, body, headers, source, answer}, true)
+    }
+    if (method === 'GET' && [500, 502, 503, 504].includes(response.status) && !retried) {
+      await new Promise(resolve => setTimeout(resolve, this.#retryDelay))
       return this.request(url, {method, query, body, headers, source, answer}, true)
     }
     if (!response.ok) {

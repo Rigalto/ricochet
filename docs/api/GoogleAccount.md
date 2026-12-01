@@ -101,6 +101,10 @@ Sends a request to an API of Google, with the token, and logs it.
 
 **Returns** `Promise<*>` The answer.
 
+A refused token (401) waits for a new one, then the request is sent again once. A reading (`GET`) refused by an
+error of the servers of Google (500, 502, 503, 504: « Internal error », often just after a creation) is sent again
+once, a second later; a change is never sent twice (it may have been made).
+
 ### async pick({multiple = false, title = '', mimeTypes = [], apiKey = ''} = {})
 
 Opens the file picker of Google: the user chooses files of the Drive (not folders), which the application can then

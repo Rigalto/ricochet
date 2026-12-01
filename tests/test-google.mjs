@@ -56,7 +56,7 @@ let now = 1_000_000
 const storage = new FakeStorage()
 const secretStore = new SecretStore({storage})
 const oauth = fakeOauth()
-const account = new GoogleAccount({secretStore, oauth, now: () => now})
+const account = new GoogleAccount({secretStore, oauth, now: () => now, retryDelay: 0})
 
 await describe('Google — sign in', async () => {
   answers = [USERINFO]
@@ -144,6 +144,18 @@ await describe('Google — renewal and expiry', async () => {
   oauth.give('tok-4')
   await again
   assert('then sent again with the new token', done.auth === 'Bearer tok-4')
+  // a server error: a reading is sent again once, a change never
+  let failures = 1
+  answers = [{url: 'https://www.googleapis.com/drive/v3/files', answer: () => failures-- > 0 ? ({status: 500, body: {error: {message: 'Internal error encountered.'}}}) : ({body: {ok: true}})}]
+  assert('500 on a reading: sent again once', (await account.request('https://www.googleapis.com/drive/v3/files'))?.ok === true && failures === -1)
+  failures = 2
+  let refusedTwice = null
+  await account.request('https://www.googleapis.com/drive/v3/files').catch(error => { refusedTwice = error })
+  assert('… twice: the error', refusedTwice?.status === 500 && refusedTwice.message === 'Internal error encountered.')
+  failures = 1
+  let changed = null
+  await account.request('https://www.googleapis.com/drive/v3/files', {method: 'POST', body: {}}).catch(error => { changed = error })
+  assert('… on a change: not sent again', changed?.status === 500 && failures === 0)
   events()
   // the window closed by the user: nothing changes, a later click can try again
   now += 3599000 - 100000
