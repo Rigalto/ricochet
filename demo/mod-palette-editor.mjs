@@ -167,7 +167,7 @@ export class ModPaletteEditor extends WComponent {
     preview.querySelector('[name="inner"]').classList.toggle('rc-shadow-inset', yes('shadows'))
     preview.querySelector('[name="title"]').classList.toggle('rc-text-shadow', yes('shadows'))
     const name = value('name') === '' ? DEFAULTS.name : value('name')
-    const rule = `[palette="${name}"] { --rc-hue: ${hue}; --rc-chroma: ${chroma}; }`
+    const rule = `[palette="${name}"] { --rc-hue: ${hue}; --rc-chroma: ${chroma}; font-family: var(--rc-font-sans); }`
     this.elRule.textContent = rule
     this.elCopy.dataset.paste = rule
   }

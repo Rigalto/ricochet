@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Rigalto
 
 /**
- * Colours of the interface: palettes, shades, day and night.
+ * Colours and fonts of the interface: palettes, shades, day and night.
  *
  * ## Tokens
  *
@@ -35,6 +35,7 @@
  * | `--rc-shadow` | text shadow (`--rc-shadow-color`: its colour) |
  * | `--rc-elevation-1`, `-2`, `-3` | box shadows, from close to the surface to high above it |
  * | `--rc-elevation-inset` | box shadow inside the block: the block is sunk into the surface |
+ * | `--rc-font-sans`, `--rc-font-serif`, `--rc-font-mono` | the families of fonts, for the palettes and the blocks |
  *
  * Errors, warnings, successes and information are **states** of a component (`state="error"`…), not palettes: their
  * colours are mixed with the surface of the block, so they fit any palette, by day and by night.
@@ -45,6 +46,9 @@
  * with the `palette` attribute, and applies to everything inside, at any depth; a palette inside another one wins for
  * its subtree. The page has the default palette.
  *
+ * A palette also gives the **default font** of its block: its definition always includes a `font-family` (with the
+ * families above, `var(--rc-font-sans)` for instance), next to its parameters. The page has its own, on `:root`.
+ *
  * | Palette | For |
  * | --- | --- |
  * | (none) | the page |
@@ -53,10 +57,10 @@
  * | `module` | the side modules |
  *
  * The `shade` attribute makes the surface darker: `light` (default), `medium`, `deep`. An application adds its own
- * palettes, outside any cascade layer, by setting the parameters only:
+ * palettes, outside any cascade layer, by setting the parameters and the font:
  *
  * ```css
- * [palette="game"] { --rc-hue: 140; --rc-chroma: .07; }
+ * [palette="game"] { --rc-hue: 140; --rc-chroma: .07; font-family: var(--rc-font-sans); }
  * ```
  *
  * A palette may also set any token directly, or define its own tokens (a gradient, for instance).
@@ -153,8 +157,13 @@ const TOKENS = `
 .rc-panel:not([hidden]) { display: block; }
 .rc-panel { border-radius: .5rem; padding: .375rem .5rem; }
 :root {
+  --rc-font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial,
+    "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --rc-font-serif: ui-serif, Cambria, Georgia, "Times New Roman", Times, serif;
+  --rc-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
   --rc-hue: 250;
   --rc-chroma: .015;
+  font-family: var(--rc-font-sans);
   --rc-depth: 0;
   color-scheme: light dark;
   background-color: var(--rc-surface);
@@ -164,9 +173,9 @@ const TOKENS = `
   background-color: var(--rc-surface);
   color: var(--rc-text);
 }
-[palette="header"] { --rc-hue: 230; --rc-chroma: .03; }
-[palette="view"] { --rc-hue: 210; --rc-chroma: .10; }
-[palette="module"] { --rc-hue: 75; --rc-chroma: .035; }
+[palette="header"] { --rc-hue: 230; --rc-chroma: .03; font-family: var(--rc-font-sans); font-weight: normal; }
+[palette="view"] { --rc-hue: 210; --rc-chroma: .10; font-family: var(--rc-font-sans); font-weight: normal; }
+[palette="module"] { --rc-hue: 75; --rc-chroma: .035; font-family: var(--rc-font-sans); font-weight: normal; }
 [shade="light"] { --rc-depth: 0; }
 [shade="medium"] { --rc-depth: 1; }
 [shade="deep"] { --rc-depth: 2; }

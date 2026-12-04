@@ -1,7 +1,7 @@
 # Themes and palettes
 
-This guide explains how the colours of an interface built with Ricochet are chosen, and how an application gives
-its interface a look of its own: palettes, shades, day and night, shadows. The reference of every token, attribute and
+This guide explains how the colours and the fonts of an interface built with Ricochet are chosen, and how an
+application gives its interface a look of its own: palettes, shades, day and night, shadows. The reference of every token, attribute and
 class is the page of the `theme` module, [api/theme.module.md](api/theme.module.md); see them at work in
 [demo/theme.html](../demo/theme.html) and [demo/components.html](../demo/components.html).
 
@@ -41,6 +41,11 @@ until another block sets other ones:
 
 A block with one of these attributes paints its own background (`--rc-surface`) and text (`--rc-text`).
 
+A palette also gives the **default font** of its block. The families are tokens too, defined on `:root`:
+`--rc-font-sans`, `--rc-font-serif` and `--rc-font-mono`. The page has its font on `:root`, next to its parameters, and
+each palette of Ricochet sets its own (`var(--rc-font-sans)`). A component, or a part of a view, that needs another size
+or another family (a long text in serif, a title in large) says so in its own CSS, with these tokens.
+
 > **Only these attributes recompute the tokens.** A token is computed where its formula is declared, and the formulas
 > are declared on the elements that have `palette`, `shade` or `scheme` (and on `:root`). Setting `--rc-hue` on a
 > plain `<div>` changes nothing: the tokens inside it were already computed above it. Give the block a `palette`
@@ -52,10 +57,14 @@ A palette is named after the part of the interface it is meant for, not after it
 own palettes in its CSS, **outside any cascade layer**: the CSS of Ricochet is in the `ricochet` layer, so any rule of
 the application wins over it.
 
+**The definition of a palette always includes a `font-family`**, whatever the way it is defined: the palette gives the
+default font of its block, as it gives its colours. Without it, the block takes the font of the block around it, which
+may be another palette's.
+
 **By its parameters** — the usual way: every token follows, by day and by night.
 
 ```css
-[palette="game"] { --rc-hue: 140; --rc-chroma: .07; }
+[palette="game"] { --rc-hue: 140; --rc-chroma: .07; font-family: var(--rc-font-sans); }
 ```
 
 The palette editor of [demo/modules.html](../demo/modules.html) finds the two numbers: move the hue and the
@@ -68,13 +77,15 @@ tokens are still computed from the parameters; give each token a day and a night
 [palette="action"] {
   --rc-surface: light-dark(oklch(48% .12 235), oklch(42% .1 235));
   --rc-text: oklch(98% .01 235);
+  font-family: var(--rc-font-sans);
 }
 ```
 
 **By tokens of its own** — a palette may define tokens that only the application uses (a gradient, the colour of a
 kind of record), next to those of Ricochet.
 
-The palettes of Ricochet (`header`, `view`, `module`) can be changed the same way, by the application: its rule wins.
+The palettes of Ricochet (`header`, `view`, `module`) can be changed the same way, by the application: its rule wins,
+for the colours as for the font.
 
 `definedPalettes()` (from `ricochet/ui/theme.mjs` or `ricochet/ui/all.mjs`) lists the palettes defined by their
 parameters: the page, then every rule `[palette="name"]` that sets `--rc-hue` or `--rc-chroma`, with its two numbers —

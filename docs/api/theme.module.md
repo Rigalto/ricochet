@@ -2,7 +2,7 @@
 
 Module `theme` · group `ui` · source [`src/ui/theme.mjs`](../../src/ui/theme.mjs)
 
-Colours of the interface: palettes, shades, day and night.
+Colours and fonts of the interface: palettes, shades, day and night.
 
 ## Tokens
 
@@ -35,6 +35,7 @@ computed from three parameters, set by the palette of the block the component is
 | `--rc-shadow` | text shadow (`--rc-shadow-color`: its colour) |
 | `--rc-elevation-1`, `-2`, `-3` | box shadows, from close to the surface to high above it |
 | `--rc-elevation-inset` | box shadow inside the block: the block is sunk into the surface |
+| `--rc-font-sans`, `--rc-font-serif`, `--rc-font-mono` | the families of fonts, for the palettes and the blocks |
 
 Errors, warnings, successes and information are **states** of a component (`state="error"`…), not palettes: their
 colours are mixed with the surface of the block, so they fit any palette, by day and by night.
@@ -45,6 +46,9 @@ A palette is named after the part of the interface it is meant for, not after it
 with the `palette` attribute, and applies to everything inside, at any depth; a palette inside another one wins for
 its subtree. The page has the default palette.
 
+A palette also gives the **default font** of its block: its definition always includes a `font-family` (with the
+families above, `var(--rc-font-sans)` for instance), next to its parameters. The page has its own, on `:root`.
+
 | Palette | For |
 | --- | --- |
 | (none) | the page |
@@ -53,10 +57,10 @@ its subtree. The page has the default palette.
 | `module` | the side modules |
 
 The `shade` attribute makes the surface darker: `light` (default), `medium`, `deep`. An application adds its own
-palettes, outside any cascade layer, by setting the parameters only:
+palettes, outside any cascade layer, by setting the parameters and the font:
 
 ```css
-[palette="game"] { --rc-hue: 140; --rc-chroma: .07; }
+[palette="game"] { --rc-hue: 140; --rc-chroma: .07; font-family: var(--rc-font-sans); }
 ```
 
 A palette may also set any token directly, or define its own tokens (a gradient, for instance).

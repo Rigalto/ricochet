@@ -27,6 +27,7 @@ classes, and the shadow classes of the `theme` module:
 [palette="action"] {
   --rc-surface: light-dark(oklch(48% .12 235), oklch(42% .1 235));
   --rc-text: oklch(98% .01 235);
+  font-family: var(--rc-font-sans);
 }
 ```
 

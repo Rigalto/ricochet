@@ -29,9 +29,24 @@ await describe('Theme — palettes and shades', async () => {
   assert('a shade darkens the surface, with the hue of the palette around it',
     background($('deep')) !== background($('view')) && background($('deep')).split(' ').at(-1) === background($('view')).split(' ').at(-1))
   assert('a palette inside another one wins for its subtree', background($('module')).endsWith(' 75)'))
-  css('[palette="test-game"] { --rc-hue: 140; --rc-chroma: .07; }')
+  css('[palette="test-game"] { --rc-hue: 140; --rc-chroma: .07; font-family: var(--rc-font-serif); }')
   $('page').setAttribute('palette', 'test-game')
-  assert('an application palette sets the parameters only', background($('page')).endsWith(' 140)'))
+  assert('an application palette sets its parameters', background($('page')).endsWith(' 140)'))
+})
+
+await describe('Theme — fonts of the palettes', async () => {
+  sandbox.innerHTML = `
+    <div palette="header" id="header"><b id="bold"><span id="in-header"></span></b></div>
+    <div palette="view" id="view"><div palette="test-serif" id="serif"><span id="in-serif"></span></div></div>`
+  const $ = id => document.getElementById(id)
+  const family = element => getComputedStyle(element).fontFamily
+  const root = getComputedStyle(document.documentElement)
+  assert('the families are tokens of the page', ['sans', 'serif', 'mono'].every(name => root.getPropertyValue(`--rc-font-${name}`).trim() !== ''))
+  assert('the page has the sans family', family(document.documentElement).includes('system-ui'))
+  assert('a palette of Ricochet gives its font', family($('header')).includes('system-ui') && getComputedStyle($('header')).fontWeight === '400')
+  assert('the font of a palette is inherited inside it', family($('in-header')) === family($('header')))
+  css('[palette="test-serif"] { --rc-hue: 20; --rc-chroma: .05; font-family: var(--rc-font-serif); }')
+  assert('an application palette gives its own font', family($('serif')).includes('Georgia') && family($('in-serif')) === family($('serif')))
 })
 
 await describe('Theme — states mixed with the surface', async () => {
