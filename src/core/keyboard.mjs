@@ -17,10 +17,6 @@
  * `overlayChanged {open}`, with the number of open windows: an application hides what must not show above a window.
  * The layers of a component are closed when it is detached.
  *
- * The former API stays, deprecated: the events `dropdownOpen` and `dropdownClose` open and close a window whose
- * `Escape` emits `dropdownClose` and whose keys are given by `setModalKeys()`; `setAlertKeys()` opens (or closes, with
- * `null`) a window for an alert.
- *
  * Keys typed in an `<input>`, a `<textarea>` or a `<select>` are left to the browser, except `Escape` while a window
  * is open (a dropdown with a field closes on `Escape`, as the window of the browser would); so are `Tab`, `Space` and
  * `Enter` when a control has the focus (a button, a link, an element with `tabindex`): they move the focus or press the
@@ -58,10 +54,7 @@
  * recorded while `Ctrl` is pressed.
  *
  * @module keyboard
- * @listens dropdownOpen - Deprecated: a window of the former API opens.
- * @listens dropdownClose - Deprecated: the window of the former API closes.
  * @listens {{module: string}} moduleFocus - A module takes the keyboard focus (`''`: none).
- * @fires dropdownClose - Deprecated: `Escape` pressed while a window of the former API is open.
  * @fires {{open: number}} overlayChanged - A window opened or closed: `open` windows are open.
  * @fires {{module: string}} moduleFocus - `Escape` pressed while a module has the focus (`module: ''`).
  */
@@ -93,15 +86,11 @@ const onControl = target => target instanceof Element && target !== document.bod
 const leftToControl = e => (CONTROL_KEYS.has(e.code) && onControl(e.target)) ||
   (ARROW_KEYS.has(e.code) && e.target instanceof Element && e.target.matches(GROUP_ITEMS))
 
-const LEGACY_MODAL = {name: 'former modal'} // owners of the windows of the former API
-const LEGACY_ALERT = {name: 'former alert'}
-
 /**
  * The keyboard controller. One instance, `keyboard`, serves the whole application.
  */
 export class KeyboardController {
   #layers = [] // the open windows, the top one last: {owner, keys}
-  #modalKeys = []
   #moduleKeys = {}
   #moduleOwners = {}
   #floatingKeys = {}
@@ -115,11 +104,6 @@ export class KeyboardController {
     /** Characters of the keys held down. */
     this.keys = new Set()
 
-    bus.on('dropdownOpen', () => { this.openLayer(LEGACY_MODAL, this.#legacyModalKeys()) })
-    bus.on('dropdownClose', () => {
-      this.#modalKeys = []
-      this.closeLayer(LEGACY_MODAL)
-    })
     bus.on('moduleFocus', payload => { this.module = payload?.module ?? '' })
     if (typeof window !== 'undefined') {
       window.addEventListener('keydown', e => this.keydownHandler(e))
@@ -236,37 +220,7 @@ export class KeyboardController {
   /** Whether a window opens on top of the page. */
   get modal () { return this.#layers.length > 0 }
 
-  /** Whether an alert of the former API is shown. */
-  get alert () { return this.#layers.some(l => l.owner === LEGACY_ALERT) }
-
   #overlayChanged () { bus.emit('overlayChanged', {open: this.#layers.length}) }
-
-  #legacyModalKeys () { return [{key: 'Escape', action: {event: 'dropdownClose'}}, ...(this.#modalKeys ?? [])] }
-
-  /**
-   * Keys of the alert shown; `null` when the alert closes.
-   * @deprecated Open a window with `openLayer()`.
-   * @param {Array|null} keys - Array of `{key, action}` or `{code, action}`.
-   */
-  setAlertKeys (keys) {
-    if (keys === null) {
-      this.closeLayer(LEGACY_ALERT)
-      return
-    }
-    console.assert(Array.isArray(keys), 'KeyboardController.setAlertKeys: an array is expected')
-    this.openLayer(LEGACY_ALERT, keys)
-  }
-
-  /**
-   * Keys of the modal opened by `dropdownOpen`.
-   * @deprecated Open a window with `openLayer()`.
-   * @param {Array|null} keys - Array of `{key, action}` or `{code, action}`.
-   */
-  setModalKeys (keys) {
-    if (keys !== null) { console.assert(Array.isArray(keys), 'KeyboardController.setModalKeys: an array is expected') }
-    this.#modalKeys = keys ?? []
-    if (this.#layers.some(l => l.owner === LEGACY_MODAL)) { this.openLayer(LEGACY_MODAL, this.#legacyModalKeys()) }
-  }
 
   /**
    * Keys of a module, used while it has the keyboard focus; `null` forgets them.

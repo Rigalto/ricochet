@@ -86,18 +86,6 @@ Adds CSS rules to the page, in a `<style>` element of their own. Same as `css()`
 
 **Returns** `HTMLStyleElement|null` The `<style>` element.
 
-### doubleClickHandler(e)
-
-> **Deprecated.** Use `data-dblclick` (see the `actions` module): the click runs at once, the double click emits its own
-  event.
-
-Tells a single click from a double click: calls `singleClick(e)` 400 ms after a click, or `doubleClick(e)` if a
-second click comes first. Components of the former API use it; every single click waits 400 ms.
-
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `e` | Event | The click. |
-
 ### observeAttributes(attributes, handlerName)
 
 Observes attributes of the element: `<attribute>Changed(newValue, oldValue)` is called now, with the current
@@ -121,6 +109,6 @@ module or of the view are forgotten when the component is detached.
 
 | Parameter | Type | Description |
 | --- | --- | --- |
-| `layer` | string | `modal`, `module`, `view`, or a group of floating buttons: `arrows`, `card`, `link`. |
+| `layer` | string | `module`, `view`, or a group of floating buttons: `arrows`, `card`, `link`. A window declares its keys with `keyboard.openLayer()`. |
 | `keysOrName` | * | The keys; for `module`, the module name. |
 | `moduleKeys` | Array | For `module`: the keys. |

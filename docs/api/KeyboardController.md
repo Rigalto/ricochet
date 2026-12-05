@@ -48,30 +48,6 @@ Number of open windows.
 
 Whether a window opens on top of the page.
 
-### get alert
-
-Whether an alert of the former API is shown.
-
-### setAlertKeys(keys)
-
-> **Deprecated.** Open a window with `openLayer()`.
-
-Keys of the alert shown; `null` when the alert closes.
-
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `keys` | Array\|null | Array of `{key, action}` or `{code, action}`. |
-
-### setModalKeys(keys)
-
-> **Deprecated.** Open a window with `openLayer()`.
-
-Keys of the modal opened by `dropdownOpen`.
-
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `keys` | Array\|null | Array of `{key, action}` or `{code, action}`. |
-
 ### setModuleKeys(module, keys, owner = null)
 
 Keys of a module, used while it has the keyboard focus; `null` forgets them.

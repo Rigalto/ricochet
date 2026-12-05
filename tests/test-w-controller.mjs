@@ -28,7 +28,7 @@ const fakeStore = () => {
 
 describe('WController — global state', () => {
   assert('$global is shared with globalThis', globalThis.$global === $global)
-  assert('debug switches exist', $global.debug.lifecycle === false && $global.debug.deprecated === false)
+  assert('debug switches exist', $global.debug.lifecycle === false && $global.debug.strict === false)
   assert('leak counters exist', typeof $global.memoryLeak.eventHandlers === 'number')
 })
 
@@ -89,29 +89,6 @@ describe('WController — unlisten() and the leak counter', () => {
   assert('unlistenAll() removes the others', !bus.has('wcBb') && $global.memoryLeak.eventHandlers === before)
 })
 
-describe('WController — former API (facade)', () => {
-  class C extends WController {
-    constructor () { super(); this.got = []; this.observeEvents('wcOld') }
-    wcOldDispatched (e) { this.got.push(e) }
-  }
-  const c = new C()
-  c.dispatchEvent('wcOld', {x: 1})
-  WController.dispatchEvent('wcOld')
-  assert('the method receives {type, detail}', c.got[0].type === 'wcOld' && c.got[0].detail.x === 1)
-  assert('detail defaults to {}', typeof c.got[1].detail === 'object')
-  c.unobserveEvents('wcOld')
-  assert('unobserveEvents() really unsubscribes', !bus.has('wcOld'))
-  captureConsole()
-  $global.debug.deprecated = true
-  const d = new C()
-  d.observeEvents('wcOld2', 'wcOldDispatched')
-  $global.debug.deprecated = false
-  const lines = releaseConsole()
-  assert('the first use of a deprecated method is reported once per class',
-    lines.filter(l => l.includes('C.observeEvents is deprecated')).length === 1)
-  d.release()
-})
-
 describe('WController — configuration items', () => {
   const store = fakeStore()
   store.values.color = 'red'
@@ -136,36 +113,20 @@ describe('WController — configuration items', () => {
   assert('unobserveItems() removes every observation', store.observers.size === 0 && $global.memoryLeak.configObserver === before)
 })
 
-describe('WController — intervals', () => {
-  class C extends WController { tick () {} }
-  const c = new C()
-  const before = $global.memoryLeak.setInterval
-  c.setInterval('tick', 1000)
-  c.setInterval('tick', 500)
-  assert('restarting the same interval does not add one', $global.memoryLeak.setInterval === before + 1)
-  c.clearInterval('tick')
-  assert('clearInterval() stops it', $global.memoryLeak.setInterval === before)
-  captureConsole()
-  c.setInterval('missing', 100)
-  const lines = releaseConsole()
-  assert('a missing method is reported', lines.some(l => l.includes("'missing'")))
-})
-
 describe('WController — release()', () => {
   setItemStore(fakeStore())
   class C extends WController {
     wcRelDispatched () {}
     itemsChanged () {}
-    tick () {}
   }
   const c = new C()
   const leaks = {...$global.memoryLeak}
   c.listen('wcRel')
   c.observeItems('x')
-  c.setInterval('tick', 1000)
+  c.schedule('wcRelTick', null, 1000)
   c.release()
   const now = $global.memoryLeak
   assert('every counter is back to its level',
-    now.eventHandlers === leaks.eventHandlers && now.configObserver === leaks.configObserver && now.setInterval === leaks.setInterval)
+    now.eventHandlers === leaks.eventHandlers && now.configObserver === leaks.configObserver && now.scheduledTasks === leaks.scheduledTasks)
   assert('the bus has no listener left', !bus.has('wcRel'))
 })

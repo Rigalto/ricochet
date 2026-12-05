@@ -28,7 +28,6 @@ bus, the configuration store, the keyboard, the scheduler…) are exports of the
 | --- | --- |
 | `lifecycle` | each attach and detach of a component is shown in the console: `LIFECYCLE - ATTACH NoteEditor to note-editor` |
 | `eventbus` | each event emitted on the bus is shown, with its payload: `EVENT - noteSave {…}` |
-| `deprecated` | the first use of a deprecated method is shown, once per class |
 | `tasks` | a microtask whose event is not declared (`declareTasks()`), and a frame that takes longer than its budget, are shown |
 | `strict` | an error of the application throws instead of being reported: a custom element that no module defines |
 
@@ -45,12 +44,12 @@ adds the switches that are missing:
 
 ```html
 <script>
-  window.$global = {debug: {lifecycle: true, deprecated: true}}
+  window.$global = {debug: {lifecycle: true, strict: true}}
 </script>
 <script type="module" src="./app.mjs"></script>
 ```
 
-Turn the switches off in production: `deprecated` and `strict` are meant for development.
+Turn the switches off in production: `strict` is meant for development.
 
 ## 3. Logs
 
@@ -108,7 +107,6 @@ back to its level. A counter that grows each time is a leak.
 | `windowEventHandlers` | subscriptions to events of the window (`observeWindowEvents()`) |
 | `domEventHandlers` | subscriptions to events of DOM elements (`observeDom()`) |
 | `configObserver` | observers of configuration items (`observeItems()`) |
-| `setInterval` | repeated actions (`setInterval()`) |
 | `animationframe` | animations in the frame loop (`setAnimationFrame()`) |
 | `microtasks` | waiting microtasks that belong to a component |
 | `scheduledTasks` | waiting scheduled tasks that belong to a component |

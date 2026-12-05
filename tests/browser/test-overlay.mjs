@@ -53,25 +53,6 @@ await describe('Keyboard — layers of the windows', async () => {
   got.length = 0
   key('v', document.body)
   assert('release() closes the windows of a component', keyboard.layers === 0 && overlays.at(-1) === 0)
-  // the former API
-  keyboard.setViewKeys([{key: 'v', action: {event: 'ovAction', param: {from: 'view'}}}], owner1)
-  const closes = []
-  const onClose = () => closes.push(1)
-  bus.on('dropdownClose', onClose)
-  bus.emit('dropdownOpen', {})
-  keyboard.setModalKeys([{key: 'm', action: {event: 'ovAction', param: {from: 'modal'}}}])
-  got.length = 0
-  key('m', document.body)
-  key('v', document.body)
-  assert('former API: dropdownOpen opens a window with the keys of setModalKeys()', keyboard.layers === 1 && got.length === 1 && got[0].from === 'modal')
-  key('Escape', document.body)
-  assert('… Escape emits dropdownClose, which closes it', closes.length === 1 && keyboard.layers === 0)
-  bus.off('dropdownClose', onClose)
-  keyboard.setAlertKeys([{key: 'Enter', action: {event: 'ovAction', param: {from: 'alert'}}}])
-  assert('former API: setAlertKeys() opens a window', keyboard.alert && keyboard.layers === 1)
-  keyboard.setAlertKeys(null)
-  assert('… null closes it', !keyboard.alert && keyboard.layers === 0)
-  keyboard.release(owner1)
 })
 
 await describe('Keyboard — characters and physical keys', async () => {

@@ -51,11 +51,6 @@
  * - **No permanent synchronization**: after the start, the changes made elsewhere are not taken back (until `pull()`,
  *   the « refresh » of the application); two tabs may keep different settings.
  *
- * ## Seed
- *
- * `seed`, optional, gives the items of a former storage (an HTTP server…), read once on this browser, the first time
- * the adapter loads, while no file of Drive is known: used when an application moves to Drive.
- *
  * ## Signing out
  *
  * `forget()` erases the local copy and what the adapter knows of Drive: to call when the user signs out (on a shared
@@ -97,11 +92,10 @@ export class DriveConfigAdapter {
   #account
   #folder
   #file
-  #seed
   #uploadDelay
   #store
   #config
-  #memoryMeta = null // the meta data {fileId, pending: {item: 'set'|'remove'}, seeded}, without local storage
+  #memoryMeta = null // the meta data {fileId, pending: {item: 'set'|'remove'}}, without local storage
   #pulled = false // Drive read once in this page
   #running = null // the synchronization in progress (promise), one at a time
   #again = null // another synchronization asked while one is running: {promise, resolve}
@@ -120,7 +114,6 @@ export class DriveConfigAdapter {
    * @param {object} options.account - The Google account (`googleAccount` of `adapters/google.mjs`, configured).
    * @param {string} [options.folder] - The folder of the file in Drive (default: the name).
    * @param {string} [options.file] - The name of the file (default `configuration.json`).
-   * @param {Function} [options.seed] - `async () => ({item: value, …})`: the items of a former storage, read once.
    * @param {number} [options.uploadDelay] - The delay before a change is copied into Drive, in ms (default 2000):
    *   the changes of a few successive actions go together.
    * @param {number} [options.retryDelay] - The delay before a failed sending is tried again, in ms (default 30000).
@@ -129,7 +122,7 @@ export class DriveConfigAdapter {
    * @param {object} [options.store] - The store loaded again after a change from Drive (default `config`); for the tests.
    * @param {object} [options.registry] - Where the changes that wait are reported (default `pendingWrites`); for the tests.
    */
-  constructor ({name, local, account, folder = name, file = 'configuration.json', seed = null, uploadDelay = 2000,
+  constructor ({name, local, account, folder = name, file = 'configuration.json', uploadDelay = 2000,
     retryDelay = 30000, source = 'config', storage, store = config, registry = pendingWrites}) {
     this.#config = store
     this.#source = source
@@ -140,7 +133,6 @@ export class DriveConfigAdapter {
     this.#account = account
     this.#folder = folder
     this.#file = file
-    this.#seed = seed
     this.#uploadDelay = uploadDelay
     this.#store = storage === undefined ? localStore() : storage
   }
@@ -155,21 +147,10 @@ export class DriveConfigAdapter {
   get pulled () { return this.#pulled }
 
   /**
-   * @returns {Promise<object>} Every item, from the local copy (and the seed, the first time).
+   * @returns {Promise<object>} Every item, from the local copy.
    */
   async load () {
     this.#listen()
-    const meta = this.#readMeta()
-    if (this.#seed !== null && !meta.seeded && meta.fileId === null) {
-      try {
-        const items = await this.#seed()
-        const entries = Object.entries(items ?? {}).map(([item, value]) => ({item, value}))
-        if (entries.length > 0) { await this.#local.save(entries) }
-        this.#writeMeta({...this.#readMeta(), seeded: true})
-      } catch (error) {
-        console.warn('DriveConfigAdapter: the former items cannot be read, they will be asked again at the next start', error.message)
-      }
-    }
     const items = await this.#local.load()
     this.#report()
     if (!this.#pulled && this.#account.connected) { this.sync() }
@@ -266,7 +247,7 @@ export class DriveConfigAdapter {
     this.#timer = null
     const items = Object.keys(await this.#local.load())
     if (items.length > 0) { await this.#local.remove(items) }
-    this.#writeMeta({fileId: null, pending: {}, seeded: true})
+    this.#writeMeta({fileId: null, pending: {}})
     this.#pulled = false
     this.#failed = false
     this.#report()
@@ -409,11 +390,11 @@ export class DriveConfigAdapter {
       try { meta = JSON.parse(this.#store?.getItem(META_PREFIX + this.#name) ?? 'null') } catch { meta = null }
     }
     meta = meta ?? {}
-    return {fileId: meta.fileId ?? null, pending: {...meta.pending}, seeded: meta.seeded === true}
+    return {fileId: meta.fileId ?? null, pending: {...meta.pending}}
   }
 
   #writeMeta (meta) {
-    const copy = {fileId: meta.fileId, pending: {...meta.pending}, seeded: meta.seeded}
+    const copy = {fileId: meta.fileId, pending: {...meta.pending}}
     if (this.#store === null || this.#memoryMeta !== null) {
       this.#memoryMeta = copy
       return

@@ -16,7 +16,6 @@
  * | field of a record | `observeField(address)` | `fieldChanged(value)` |
  * | window event | `observeWindowEvents(type, method)` | — |
  * | DOM event | `observeDom(target, type, method)` | — |
- * | interval (deprecated: use `schedule()`) | `setInterval(method, ms)` | — |
  * | animation frame | `setAnimationFrame(update, render)` | — |
  *
  * A controller also defers events (`defer()`, a microtask) and schedules them (`schedule()`, a task due later); the
@@ -33,24 +32,9 @@ import {keyboard} from './keyboard.mjs'
 import {microtasker} from './microtasker.mjs'
 import {scheduler} from './scheduler.mjs'
 import {loop} from './loop.mjs'
-import {realClock} from './clock.mjs'
 import {router} from './router.mjs'
-import {quietEvents} from './debug.mjs'
-
-const INTERVAL_EVENT = 'rcInterval' // kernel event of setInterval(), not recorded in the logs
-quietEvents.add(INTERVAL_EVENT)
 
 const leaks = $global.memoryLeak
-
-// first use of a deprecated method, per class, when $global.debug.deprecated is true
-const deprecatedSeen = new Set()
-const warnDeprecated = (instance, oldName, newName) => {
-  if (!$global.debug.deprecated) { return }
-  const key = `${instance.constructor.name}.${oldName}`
-  if (deprecatedSeen.has(key)) { return }
-  deprecatedSeen.add(key)
-  console.warn(`${key} is deprecated: use ${newName}`)
-}
 
 let renderer = null
 
@@ -70,7 +54,6 @@ export class WController {
   #fields = new Map() // `${method}|${address}` → listener of fieldsChanged
   #windowEvents = new Map() // `${type}|${method}` → {type, fn}
   #domEvents = [] // {target, type, name, fn, options}
-  #intervals = new Map() // method name → {fn, delay, token, due}
   #frame = null // {update, render}: method names of the animation
 
   // ------------------------------------------------------------------ named methods
@@ -97,9 +80,9 @@ export class WController {
 
   // ------------------------------------------------------------------ events of the bus
 
-  #subscribe (caller, event, handlerName, legacy) {
+  #subscribe (caller, event, handlerName) {
     if (Array.isArray(event)) {
-      for (const e of event) { this.#subscribe(caller, e, handlerName, legacy) }
+      for (const e of event) { this.#subscribe(caller, e, handlerName) }
       return
     }
     if (typeof event !== 'string') {
@@ -111,15 +94,13 @@ export class WController {
     if (this.#listeners.has(key)) { return }
     const method = this.#requireMethod(caller, name, `the event '${event}'`)
     if (method === null) { return }
-    // the former API received {type, detail}, like a CustomEvent; listen() receives the payload itself
-    const listener = legacy ? payload => method({type: event, detail: payload ?? {}}) : method
-    bus.on(event, listener)
-    this.#listeners.set(key, {event, listener})
+    bus.on(event, method)
+    this.#listeners.set(key, {event, listener: method})
     leaks.eventHandlers += 1
     // there is always a current route: a new listener receives it at the end of the current task
     if (event === 'routeChanged' && router.current !== null) {
       queueMicrotask(() => {
-        if (this.#listeners.get(key)?.listener === listener && router.current !== null) { listener(router.current) }
+        if (this.#listeners.get(key)?.listener === method && router.current !== null) { method(router.current) }
       })
     }
   }
@@ -146,7 +127,7 @@ export class WController {
    * @param {string|string[]} event - Event name (camelCase), or an array of names.
    * @param {string} [handlerName] - Method name. Default: `<event>Dispatched`.
    */
-  listen (event, handlerName) { this.#subscribe('listen', event, handlerName, false) }
+  listen (event, handlerName) { this.#subscribe('listen', event, handlerName) }
 
   /**
    * Unsubscribes a method from an event. Not needed before a component is detached: it is done automatically.
@@ -177,32 +158,6 @@ export class WController {
    * @param {*} [payload] - Data given to the subscribers.
    */
   emit (event, payload) { bus.emit(event, payload) }
-
-  /**
-   * @deprecated Use `listen()`: the method receives `{type, detail}` instead of the payload.
-   */
-  observeEvents (event, handlerName) {
-    warnDeprecated(this, 'observeEvents', 'listen')
-    this.#subscribe('observeEvents', event, handlerName, true)
-  }
-
-  /** @deprecated Use `unlisten()`. */
-  unobserveEvents (event, handlerName) {
-    warnDeprecated(this, 'unobserveEvents', 'unlisten')
-    this.#unsubscribe('unobserveEvents', event, handlerName)
-  }
-
-  /** @deprecated Use `unlistenAll()`. */
-  unobserveAllEvents () { this.unlistenAll() }
-
-  /** @deprecated Use `WController.emit()`. */
-  static dispatchEvent (event, detail = {}) { bus.emit(event, detail) }
-
-  /** @deprecated Use `emit()`. */
-  dispatchEvent (event, detail = {}) {
-    warnDeprecated(this, 'dispatchEvent', 'emit')
-    bus.emit(event, detail)
-  }
 
   // ------------------------------------------------------------------ window events
 
@@ -393,60 +348,7 @@ export class WController {
    */
   static setItemIfValue (item, expected, value) { itemStore().setItemIfValue(item, expected, value) }
 
-  // ------------------------------------------------------------------ timers
-
-  /**
-   * Calls a method at a regular interval, until `clearInterval()` or the detachment of the component. Calling it
-   * again with the same method restarts the interval with the new delay. The calls are scheduled tasks in real time
-   * (see the `scheduler` module): they run in the spare time of the frames, and wait while the page is hidden.
-   * @deprecated Use `schedule()`: the handler of the event schedules the next one.
-   * @param {string} handlerName - Method name.
-   * @param {number} delay - Interval in milliseconds.
-   */
-  setInterval (handlerName, delay) {
-    warnDeprecated(this, 'setInterval', 'schedule()')
-    const fn = this.#requireMethod('setInterval', handlerName, 'an interval')
-    if (fn === null) { return }
-    this.clearInterval(handlerName)
-    const interval = {fn, delay, token: {}, due: 0}
-    this.#intervals.set(handlerName, interval)
-    interval.due = scheduler.schedule(INTERVAL_EVENT, {controller: this, name: handlerName, token: interval.token}, delay,
-      {id: `${INTERVAL_EVENT}:${handlerName}`, owner: this})
-    leaks.setInterval += 1
-  }
-
-  // one call of an interval: the next one is scheduled first, so that the method may stop it
-  static {
-    microtasker.declare({[INTERVAL_EVENT]: {priority: 0, cost: 1}})
-    bus.on(INTERVAL_EVENT, ({controller, name, token}) => { controller.#tick(name, token) })
-  }
-
-  #tick (name, token) {
-    const interval = this.#intervals.get(name)
-    if (interval === undefined || interval.token !== token) { return } // stopped or restarted since
-    const now = realClock.time
-    interval.due = Math.max(interval.due + interval.delay, now)
-    scheduler.schedule(INTERVAL_EVENT, {controller: this, name, token}, 0,
-      {id: `${INTERVAL_EVENT}:${name}`, at: interval.due, owner: this})
-    interval.fn()
-  }
-
-  /**
-   * Stops the interval of a method.
-   * @deprecated Use `cancel()` with the id of the scheduled task.
-   * @param {string} handlerName - Method name.
-   */
-  clearInterval (handlerName) {
-    if (!this.#intervals.has(handlerName)) { return }
-    scheduler.cancel(`${INTERVAL_EVENT}:${handlerName}`, this)
-    this.#intervals.delete(handlerName)
-    leaks.setInterval -= 1
-  }
-
-  /** Stops every interval of the instance. */
-  clearAllIntervals () {
-    for (const name of [...this.#intervals.keys()]) { this.clearInterval(name) }
-  }
+  // ------------------------------------------------------------------ animation
 
   /**
    * Calls methods at every cycle of the frame loop (see the `loop` module), with `(time, dt)`: `time` is the
@@ -550,7 +452,6 @@ export class WController {
     this.unobserveAllDom()
     this.unobserveItems()
     this.unobserveFields()
-    this.clearAllIntervals()
     this.unsetAnimationFrame()
     microtasker.cancelOwner(this)
     scheduler.cancelOwner(this)

@@ -59,8 +59,6 @@ export class WComponent extends WController {
   constructor (element) {
     super()
     this.element = element
-    this.doubleClickHandler = this.doubleClickHandler.bind(this)
-    this._timerdoubleClick = null
   }
 
   /**
@@ -265,28 +263,6 @@ export class WComponent extends WController {
    */
   static css (rules, options) { return css(rules, options) }
 
-  // ------------------------------------------------------------------ double click
-
-  /**
-   * Tells a single click from a double click: calls `singleClick(e)` 400 ms after a click, or `doubleClick(e)` if a
-   * second click comes first. Components of the former API use it; every single click waits 400 ms.
-   * @param {Event} e - The click.
-   * @deprecated Use `data-dblclick` (see the `actions` module): the click runs at once, the double click emits its own
-   *   event.
-   */
-  doubleClickHandler (e) {
-    if (this._timerdoubleClick !== null) {
-      clearTimeout(this._timerdoubleClick)
-      this._timerdoubleClick = null
-      if (typeof this.doubleClick === 'function') { this.doubleClick(e) }
-    } else {
-      this._timerdoubleClick = setTimeout(() => {
-        this._timerdoubleClick = null
-        if (typeof this.singleClick === 'function') { this.singleClick(e) }
-      }, 400)
-    }
-  }
-
   // ------------------------------------------------------------------ attributes
 
   /**
@@ -344,15 +320,13 @@ export class WComponent extends WController {
   /**
    * Declares the keys handled by the component in a keyboard layer (see the `keyboard` module). The keys of a
    * module or of the view are forgotten when the component is detached.
-   * @param {string} layer - `modal`, `module`, `view`, or a group of floating buttons: `arrows`, `card`, `link`.
+   * @param {string} layer - `module`, `view`, or a group of floating buttons: `arrows`, `card`, `link`. A window
+   *   declares its keys with `keyboard.openLayer()`.
    * @param {*} keysOrName - The keys; for `module`, the module name.
    * @param {Array} [moduleKeys] - For `module`: the keys.
    */
   observeKeyboard (layer, keysOrName, moduleKeys) {
     switch (layer) {
-      case 'modal':
-        keyboard.setModalKeys(keysOrName)
-        break
       case 'module':
         keyboard.setModuleKeys(keysOrName, moduleKeys, this)
         break

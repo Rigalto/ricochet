@@ -3,7 +3,7 @@
 
 // tests/test-drive-config.mjs — node tests/run.mjs DriveConfig
 // The adapter of the configuration items in Google Drive (adapters/drive-config.mjs), with a fake Drive, a fake
-// account and a memory adapter as local copy: the seed, the start without Google, the first copy into Drive, the
+// account and a memory adapter as local copy: the start without Google, the first copy into Drive, the
 // changes taken back at the start, the changes merged in Drive, the wait without connection, forget().
 
 import {describe, assert, captureConsole, releaseConsole} from './kernel.mjs'
@@ -66,10 +66,10 @@ const account = (drive, connected = true) => ({connected, request: (url, options
 const contentOf = drive => JSON.parse([...drive.files.values()].find(f => f.name === 'configuration.json').content)
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 let count = 0
-const make = ({drive, connected = true, storage = new FakeStorage(), local = new MemoryAdapter({theme: 'system'}), seed = null, retryDelay = 30000}) => {
+const make = ({drive, connected = true, storage = new FakeStorage(), local = new MemoryAdapter({theme: 'system'}), retryDelay = 30000}) => {
   const store = new ConfigStore({name: `drive${++count}`})
   const registry = new PendingWrites()
-  const adapter = new DriveConfigAdapter({name: 'app', local, account: account(drive, connected), folder: 'App', seed, uploadDelay: 20,
+  const adapter = new DriveConfigAdapter({name: 'app', local, account: account(drive, connected), folder: 'App', uploadDelay: 20,
     retryDelay, storage, store, registry})
   store.setAdapter(adapter)
   return {store, adapter, local, storage, registry}
@@ -77,9 +77,9 @@ const make = ({drive, connected = true, storage = new FakeStorage(), local = new
 
 await describe('DriveConfig — the first start, without Google', async () => {
   const drive = new FakeDrive()
-  const {store, adapter, registry} = make({drive, connected: false, seed: async () => ({modules: 'yes', theme: 'night'})})
+  const {store, adapter, registry} = make({drive, connected: false})
   await store.load()
-  assert('the seed is read once, over the defaults', store.get('modules') === 'yes' && store.get('theme') === 'night')
+  assert('the local copy: its default values', store.get('theme') === 'system')
   store.setItem('theme', 'day')
   await store.save()
   await sleep(40)
@@ -91,18 +91,18 @@ await describe('DriveConfig — the first connection: the local items go into Dr
   const drive = new FakeDrive()
   const storage = new FakeStorage()
   const local = new MemoryAdapter({theme: 'system'})
-  const first = make({drive, connected: false, storage, local, seed: async () => ({modules: 'yes'})})
+  const first = make({drive, connected: false, storage, local})
   await first.store.load()
   first.store.setItem('theme', 'day')
+  first.store.setItem('modules', 'yes')
   await first.store.save()
   // the user signs in: the adapter hears googleConnected
-  const second = make({drive, storage, local, seed: async () => ({modules: 'no'})})
+  const second = make({drive, storage, local})
   await second.store.load()
   await second.adapter.sync()
   const folder = [...drive.files.values()].find(f => f.mimeType === 'application/vnd.google-apps.folder')
   const content = contentOf(drive)
   assert('the folder, then the file with the local items', folder?.name === 'App' && content.theme === 'day' && content.modules === 'yes')
-  assert('the seed is not read again', second.store.get('modules') === 'yes')
   assert('nothing waits any more', second.adapter.pending.length === 0)
 })
 
@@ -160,11 +160,6 @@ await describe('DriveConfig — the file deleted in Drive, forget()', async () =
   // MemoryAdapter has no default values: everything is gone (IndexedDBAdapter would give its defaults back)
   assert('forget: the local copy erased, the store loaded again', b.store.get('theme') === undefined && Object.keys(local.items).length === 0 &&
     b.adapter.pending.length === 0)
-  captureConsole()
-  const c = make({drive, storage, local, seed: async () => ({modules: 'yes'})})
-  await c.store.load()
-  releaseConsole()
-  assert('after forget: the seed is not read again', c.store.get('modules') === undefined)
 })
 
 await describe('DriveConfig — Drive unreachable', async () => {

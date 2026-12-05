@@ -20,7 +20,7 @@ Whether Drive was read in this page.
 
 ### async load()
 
-**Returns** `Promise<object>` Every item, from the local copy (and the seed, the first time).
+**Returns** `Promise<object>` Every item, from the local copy.
 
 ### async save(entries, options = {})
 

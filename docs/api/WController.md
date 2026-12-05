@@ -47,26 +47,6 @@ Emits an event on the bus. See `WController.emit()`.
 | `event` | string | Event name. |
 | `payload` | * | Data given to the subscribers. |
 
-### observeEvents(event, handlerName)
-
-> **Deprecated.** Use `listen()`: the method receives `{type, detail}` instead of the payload.
-
-### unobserveEvents(event, handlerName)
-
-> **Deprecated.** Use `unlisten()`.
-
-### unobserveAllEvents()
-
-> **Deprecated.** Use `unlistenAll()`.
-
-### static dispatchEvent(event, detail = {})
-
-> **Deprecated.** Use `WController.emit()`.
-
-### dispatchEvent(event, detail = {})
-
-> **Deprecated.** Use `emit()`.
-
 ### observeWindowEvents(type, handlerName)
 
 Subscribes a method to an event of `window` (`resize`, `hashchange`…). It receives the DOM event.
@@ -187,33 +167,6 @@ Changes a configuration item only if its current value is `expected`.
 | `item` | string | Item name. |
 | `expected` | string | Value the item must have. |
 | `value` | string | New value. |
-
-### setInterval(handlerName, delay)
-
-> **Deprecated.** Use `schedule()`: the handler of the event schedules the next one.
-
-Calls a method at a regular interval, until `clearInterval()` or the detachment of the component. Calling it
-again with the same method restarts the interval with the new delay. The calls are scheduled tasks in real time
-(see the `scheduler` module): they run in the spare time of the frames, and wait while the page is hidden.
-
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `handlerName` | string | Method name. |
-| `delay` | number | Interval in milliseconds. |
-
-### clearInterval(handlerName)
-
-> **Deprecated.** Use `cancel()` with the id of the scheduled task.
-
-Stops the interval of a method.
-
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `handlerName` | string | Method name. |
-
-### clearAllIntervals()
-
-Stops every interval of the instance.
 
 ### setAnimationFrame(updateName, renderName)
 

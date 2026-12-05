@@ -7,7 +7,7 @@
  *
  * | Key | Content |
  * | --- | --- |
- * | `debug` | switches: `lifecycle` (attach/detach in the console), `eventbus` (every event), `deprecated` (first use of a deprecated method), `tasks` (undeclared microtasks, frames over budget), `strict` (an error of the application throws instead of being reported: a custom element not defined) |
+ * | `debug` | switches: `lifecycle` (attach/detach in the console), `eventbus` (every event), `tasks` (undeclared microtasks, frames over budget), `strict` (an error of the application throws instead of being reported: a custom element not defined) |
  * | `logs` | the last 100 `events` and `items`, and a `timeline` mixing them |
  * | `errors` | `error`: calls of `console.error` and uncaught errors; `assert`: failed `console.assert` |
  * | `memoryLeak` | counters of live components and subscriptions: they must come back to their level after a component is detached |
@@ -20,12 +20,11 @@
  */
 
 const defaults = () => ({
-  debug: {lifecycle: false, eventbus: false, deprecated: false, tasks: false, strict: false},
+  debug: {lifecycle: false, eventbus: false, tasks: false, strict: false},
   logs: {events: [], items: [], timeline: []},
   errors: {error: 0, assert: 0},
   memoryLeak: {
     attached: 0,
-    setInterval: 0,
     animationframe: 0,
     eventHandlers: 0,
     windowEventHandlers: 0,

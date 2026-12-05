@@ -94,25 +94,3 @@ instance to load it from Google Drive with an `rc-image` component.
 `markdownToText()` gives the text a reader sees, without marks, addresses, icons, colors nor formulas: for counting
 words, indexing a text for a search (`searchTerms()`, `utils/search.mjs`) or a short preview. `markdownTargets()`
 gives the addresses of the links and images of a text, for checking or rewriting them.
-
-## Differences from the former SweetHome syntax
-
-| Former syntax | Restricted Markdown |
-| --- | --- |
-| `<br>` to separate lines | a blank line (new paragraph) or a list |
-| `##### `, `###### ` | `#### ` (four levels at most) |
-| `* item` (level 1), `- item` (level 2) | `- item`, and `  - item` indented for level 2 |
-| `+ item` | `1. item` |
-| `* [X]`, `- [ ]` | `- [x]`, `- [ ]` |
-| `!!italic!!` | `*italic*` |
-| `__underlined__` | `++underlined++` |
-| `==highlighted==` | unchanged |
-| `::short quote::` | write « … » |
-| `:::long quote` | `> long quote` |
-| `[[br]]` | a line ending with `\` |
-| `[[#path\|\|text]]`, `[[url\|\|text]]` | `[text](#path)`, `[text](url)` |
-| `![[url\|\|alt]]`, `![[url\|\|alt\|\|100px]]` | `![alt](url)`, `![alt\|100](url)` |
-| `![[name]]!` | `:name:` |
-| `[[rect C04F21]]` | `` `#C04F21` `` |
-| `###grid n` … `###/grid` | a table |
-| `__Note__ :` | `> **Note:** …` |

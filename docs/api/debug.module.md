@@ -35,7 +35,7 @@ For the application:
 | `countLeak` | function | Moves a leak counter of `$global.memoryLeak` (created if it does not exist): +1 when the application makes a subscription, a timer, an observer; -1 when it releases it. |
 | `leakSnapshot` | function | The leak counters now, to compare them later with `leakChanges()`. |
 | `leakChanges` | function | The leak counters that changed since a snapshot: after a view is opened and closed, they should all be back. |
-| `quietEvents` | const | Events that are not recorded in the logs: frequent kernel events, such as the calls of `setInterval()`. |
+| `quietEvents` | const | Events that are not recorded in the logs: frequent events, which would push the others out (`quietEvents.add(name)`). |
 
 ## Details
 

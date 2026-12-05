@@ -7,7 +7,7 @@ counters and leak counters. It is the only thing Ricochet puts on `window`; no c
 
 | Key | Content |
 | --- | --- |
-| `debug` | switches: `lifecycle` (attach/detach in the console), `eventbus` (every event), `deprecated` (first use of a deprecated method), `tasks` (undeclared microtasks, frames over budget), `strict` (an error of the application throws instead of being reported: a custom element not defined) |
+| `debug` | switches: `lifecycle` (attach/detach in the console), `eventbus` (every event), `tasks` (undeclared microtasks, frames over budget), `strict` (an error of the application throws instead of being reported: a custom element not defined) |
 | `logs` | the last 100 `events` and `items`, and a `timeline` mixing them |
 | `errors` | `error`: calls of `console.error` and uncaught errors; `assert`: failed `console.assert` |
 | `memoryLeak` | counters of live components and subscriptions: they must come back to their level after a component is detached |

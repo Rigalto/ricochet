@@ -51,11 +51,6 @@ Drive.
 - **No permanent synchronization**: after the start, the changes made elsewhere are not taken back (until `pull()`,
   the « refresh » of the application); two tabs may keep different settings.
 
-## Seed
-
-`seed`, optional, gives the items of a former storage (an HTTP server…), read once on this browser, the first time
-the adapter loads, while no file of Drive is known: used when an application moves to Drive.
-
 ## Signing out
 
 `forget()` erases the local copy and what the adapter knows of Drive: to call when the user signs out (on a shared

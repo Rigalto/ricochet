@@ -17,10 +17,6 @@ others are dropped; `Escape` is a key it declares like any other (close, cancel)
 `overlayChanged {open}`, with the number of open windows: an application hides what must not show above a window.
 The layers of a component are closed when it is detached.
 
-The former API stays, deprecated: the events `dropdownOpen` and `dropdownClose` open and close a window whose
-`Escape` emits `dropdownClose` and whose keys are given by `setModalKeys()`; `setAlertKeys()` opens (or closes, with
-`null`) a window for an alert.
-
 Keys typed in an `<input>`, a `<textarea>` or a `<select>` are left to the browser, except `Escape` while a window
 is open (a dropdown with a field closes on `Escape`, as the window of the browser would); so are `Tab`, `Space` and
 `Enter` when a control has the focus (a button, a link, an element with `tabindex`): they move the focus or press the
@@ -61,10 +57,7 @@ recorded while `Ctrl` is pressed.
 
 | Kind | Name | Direction | Payload | Description |
 | --- | --- | --- | --- | --- |
-| event | `dropdownOpen` | in |  | Deprecated: a window of the former API opens. |
-| event | `dropdownClose` | in |  | Deprecated: the window of the former API closes. |
 | event | `moduleFocus` | in | `{module: string}` | A module takes the keyboard focus (`''`: none). |
-| event | `dropdownClose` | out |  | Deprecated: `Escape` pressed while a window of the former API is open. |
 | event | `overlayChanged` | out | `{open: number}` | A window opened or closed: `open` windows are open. |
 | event | `moduleFocus` | out | `{module: string}` | `Escape` pressed while a module has the focus (`module: ''`). |
 

@@ -124,7 +124,7 @@ const toText = detail => {
 }
 
 /**
- * Events that are not recorded in the logs: frequent kernel events, such as the calls of `setInterval()`.
+ * Events that are not recorded in the logs: frequent events, which would push the others out (`quietEvents.add(name)`).
  */
 export const quietEvents = new Set()
 
