@@ -122,7 +122,7 @@ Ricochet, define the counter, and mount the components.
     import 'ricochet/ui/rc-icon-button.mjs' // or 'ricochet/ui/all.mjs': every component of the interface
     import './like-counter.mjs'
 
-    WComponent.render() // mounts the components of the page; in an application, start() does it
+    WComponent.render() // opens the mounting of the components of the page; in an application, start() does it
   </script>
 </body>
 </html>
@@ -159,8 +159,7 @@ application decides when its interface appears (`start()` calls it once the conf
 ready). After that, a component is mounted as soon as its tag enters the page, whatever puts it there: the HTML of
 another component, `innerHTML`, `append()`.
 
-Custom elements live in the light DOM: global styles and utility classes apply to them. The former syntax,
-`<div as="like-counter">`, mounts the same class, so that an application can migrate one component at a time.
+Custom elements live in the light DOM: global styles and utility classes apply to them.
 
 > **Note:** configuration items are loaded and saved by a storage adapter that the application gives to the store,
 > before loading it: `config.setAdapter(adapter)`, then `await config.load()` (`ricochet/core/config.mjs`). Ricochet
@@ -219,9 +218,9 @@ server and open `ricochet/tests/browser/`.
 
 | Method | Purpose |
 | --- | --- |
-| `WComponent.define(tag, Class)` | Defines the custom element `<tag>` (and the former `as="tag"` attribute) with a component class. |
+| `WComponent.define(tag, Class)` | Defines the custom element `<tag>` with a component class. |
 | `attach()` / `detach()` | Mount and optional extra cleanup. |
-| `innerHTML(html)` | Replaces the component's content and mounts nested components. |
+| `innerHTML(html)` | Replaces the component's content; the browser mounts the nested components. |
 | `static observedAttributes = [names]` | Calls `nameChanged(newValue, oldValue)` after `attach()`, then on every change. |
 | `observeAttributes(names, handler)` | The same for attributes known only at run time, with one method for all. |
 | `listen(name)` / `emit(name, payload)` | Event bus; the handler is `nameDispatched(payload)` by convention. |
@@ -291,7 +290,7 @@ uses JavaScript up to ES2022, so that it also runs in slightly older browsers an
 Done: the event bus, relative imports with an import map, the base classes `WController` and `WComponent`, the
 layered keyboard with its stack of windows, component styles, the store of configuration items with storage adapters,
 microtasks, scheduled tasks, clocks and the frame loop, the router with a universe/brick resolver, `start()`, native
-Custom Elements (`<like-counter>`, light DOM) alongside the former `<div as="like-counter">`, the `data-*` actions,
+Custom Elements (`<like-counter>`, light DOM), the `data-*` actions,
 palettes and themes, the UI components `rc-*`, unit and browser tests.
 
 1. **Tools for palettes.** Done: the palette editor ([demo/modules.html](demo/modules.html)). To come: a helper that

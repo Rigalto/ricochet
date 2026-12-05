@@ -16,12 +16,12 @@ Created by the kernel when the element is mounted; components do their setup in 
 
 ### static define(tag, component)
 
-Registers the class of the components of a tag: the custom element `<tag>` and the elements with `as="<tag>"`
-are mounted with it. The tag must contain a `-` (`like-button`), as every custom element name.
+Registers the class of the components of a tag: the custom element `<tag>` is mounted with it. The tag must
+contain a `-` (`like-button`), as every custom element name.
 
 | Parameter | Type | Description |
 | --- | --- | --- |
-| `tag` | string | Name of the custom element, and value of the `as` attribute. |
+| `tag` | string | Name of the custom element. |
 | `component` | Function | Class extending `WComponent`. |
 
 ### static _detach(element)
@@ -54,20 +54,22 @@ Calls the method of an attribute (`no-label` → `noLabelChanged`). Kernel inter
 
 ### static render(element = document.body)
 
-Mounts the components of an element and of every `[as]` element inside it. The first call also mounts the
-custom elements already in the page: until then, they wait, so that the application decides when its interface
-appears (`start()` calls it once the configuration items and the route are ready).
+Opens the mounting of the custom elements, at the first call: the custom elements already in the page are mounted
+then; until then, they wait, so that the application decides when its interface appears (`start()` calls it once
+the configuration items and the route are ready). Afterwards, the browser mounts each custom element as it enters
+the page.
 
 At the end of the task, a custom element of the content that no module defines is reported in the console, once
 per tag: the module of its component is not imported. With `$global.debug.strict`, the error is thrown.
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
-| `element` | Element | `document.body` | Root of the elements to mount. `<body>` itself must not have `as`. |
+| `element` | Element | `document.body` | Root of the content checked. |
 
 ### innerHTML(html)
 
-Replaces the content of the component, then mounts the components it holds.
+Replaces the content of the component; the browser mounts the custom elements it holds (a tag that no module
+defines is reported, see `render()`).
 
 | Parameter | Type | Description |
 | --- | --- | --- |
@@ -83,26 +85,6 @@ Adds CSS rules to the page, in a `<style>` element of their own. Same as `css()`
 | `options` | {name: string, layer: string} | Name of the block and cascade layer (see `css()`). |
 
 **Returns** `HTMLStyleElement|null` The `<style>` element.
-
-### handleDataset(dataset)
-
-Runs the actions declared by the `data-*` attributes of an element: `data-item` + `data-value` set a
-configuration item, `data-event` (one or more names, separated by commas) + `data-param` (JSON) emit events,
-`data-path` navigates, `data-url` opens a new tab, `data-paste` copies a text.
-
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `dataset` | DOMStringMap | The `dataset` of the element. |
-
-### clickDatasetHandler(e)
-
-Click handler that runs the `data-*` actions of the clicked element and of its parents, up to the element that
-listens, and calls their `notify(event, dataset)` method if they have one. Components of the former API use it;
-the click then stops there. The new components need no handler: see the `actions` module.
-
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `e` | MouseEvent | The click. |
 
 ### doubleClickHandler(e)
 

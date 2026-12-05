@@ -36,8 +36,6 @@ const onEvent = payload => got.push(payload)
 bus.on('tuAction', onEvent)
 bus.on('tuOther', onEvent)
 
-class Legacy extends WComponent { attach () {} }
-WComponent.define('tu-legacy', Legacy)
 class Changing extends WComponent {
   static clickActions = false
   attach () {}
@@ -58,8 +56,6 @@ await describe('Actions — delegation of data-* clicks', async () => {
     <span id="both" data-event="tuAction, tuOther" data-param='{"b": 2}'></span>
     <span id="off" disabled data-event="tuAction"></span>
     <div aria-disabled="true"><span id="off2" data-event="tuAction"></span></div>
-    <div as="tu-legacy"><span id="legacy" data-event="tuAction"></span></div>
-    <span as="tu-legacy" id="legacy2" data-event="tuAction"></span>
     <tu-changing id="changing" data-event="tuAction"></tu-changing>
     <tu-notified id="notified" data-event="tuAction"></tu-notified>
     <span id="bad" data-event="tuAction" data-param="{oops"></span>`
@@ -76,9 +72,6 @@ await describe('Actions — delegation of data-* clicks', async () => {
   $('#off').click()
   $('#off2').click()
   assert('disabled or aria-disabled: nothing runs', got.length === 0)
-  $('#legacy').click()
-  $('#legacy2').click()
-  assert('former syntax (as=): left to its own handlers', got.length === 0)
   $('#changing').click()
   assert('static clickActions = false: no click action', got.length === 0)
   $('#notified').click()
@@ -137,22 +130,6 @@ await describe('Actions — click and double click', async () => {
   double($('#plain'))
   assert('without data-dblclick: the second click runs too', got.length === 2 && opened.length === 0)
   bus.off('tuOpen', onOpen)
-  sandbox.innerHTML = ''
-  await tick()
-})
-
-await describe('Actions — a former handler stops the click first', async () => {
-  class Former extends WComponent {
-    attach () {
-      this.innerHTML('<span id="f" data-event="tuAction"></span>')
-      this.element.addEventListener('click', this.clickDatasetHandler)
-    }
-  }
-  WComponent.define('tu-former', Former)
-  sandbox.innerHTML = '<tu-former></tu-former>'
-  got.length = 0
-  $('#f').click()
-  assert('the action runs once', got.length === 1)
   sandbox.innerHTML = ''
   await tick()
 })

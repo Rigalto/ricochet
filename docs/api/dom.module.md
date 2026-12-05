@@ -23,7 +23,7 @@ at startup, for instance with DOMPurify:
 ```js
 import {setSanitizer} from 'ricochet/utils/dom.mjs'
 
-setSanitizer(html => DOMPurify.sanitize(html, {ADD_TAGS: ['use'], ADD_ATTR: ['target', 'icon', 'as']}))
+setSanitizer(html => DOMPurify.sanitize(html, {ADD_TAGS: ['use'], ADD_ATTR: ['target', 'icon']}))
 ```
 
 Until a sanitizer is registered, `sanitizeHtml()` escapes its input: the HTML is shown as text, never run.

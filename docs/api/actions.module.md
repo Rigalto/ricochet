@@ -98,10 +98,6 @@ One listener, on the document, handles every click: components do not listen to 
   listener of the document, so that the actions see the new state (`data-value`).
 - The click goes on: the listeners of the components still receive it.
 
-**Migration.** The elements mounted with the former syntax (`as="…"`), and the plain elements inside them, keep the
-former behaviour: their clicks are left to their own handlers (`clickDatasetHandler`). A custom element inside them,
-such as an `rc-icon-button`, runs its actions.
-
 The listeners (`click` and `dblclick`) are added when the module is imported.
 
 ## Exports

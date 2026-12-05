@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Rigalto
 
 // tests/browser/test-elements.mjs — open tests/browser/index.html in a browser
-// WComponent as native Custom Elements and as [as] elements.
+// WComponent as native Custom Elements.
 
 import {describe, assert, captureConsole, releaseConsole} from '../kernel.mjs'
 import {WComponent} from '../../src/core/w-component.mjs'
@@ -53,15 +53,6 @@ await describe('Elements — a custom element is mounted', async () => {
   assert('its subscriptions work', log.at(-1)[1] === 1)
 })
 
-await describe('Elements — the same class with the as attribute', async () => {
-  log.length = 0
-  sandbox.innerHTML = '<div as="te-basic" id="b2"></div>'
-  assert('not mounted before render()', log.length === 0)
-  WComponent.render(sandbox)
-  const element = document.getElementById('b2')
-  assert('mounted by render()', log.length === 1 && log[0][1] === 'div' && element._component instanceof Basic)
-})
-
 await describe('Elements — detached when removed, kept when moved', async () => {
   sandbox.innerHTML = '<div id="a"></div><div id="b"></div>'
   await tick() // the elements of the former tests are detached
@@ -89,13 +80,13 @@ await describe('Elements — detached when removed, kept when moved', async () =
 
 await describe('Elements — nested elements and innerHTML()', async () => {
   class Outer extends WComponent {
-    attach () { this.innerHTML('<te-basic></te-basic><div as="te-basic"></div>') }
+    attach () { this.innerHTML('<te-basic></te-basic><te-basic></te-basic>') }
   }
   WComponent.define('te-outer', Outer)
   log.length = 0
   sandbox.innerHTML = '<te-outer id="o"></te-outer>'
   const outer = document.getElementById('o')
-  assert('both syntaxes inside, mounted', log.filter(l => l[0] === 'attach').map(l => l[1]).join() === 'te-basic,div')
+  assert('the elements inside, mounted', log.filter(l => l[0] === 'attach').map(l => l[1]).join() === 'te-basic,te-basic')
   const attached = leaks.attached
   sandbox.innerHTML = ''
   await tick()
@@ -127,14 +118,8 @@ await describe('Elements — observed attributes', async () => {
   element.setAttribute('icon', 'edit')
   assert('a change: at once, with the former value', calls.length === 1 && calls[0].join() === 'icon,edit,add')
   calls.length = 0
-  sandbox.innerHTML = '<div as="te-attr" id="t2" icon="add"></div>'
-  WComponent.render(sandbox)
-  const div = document.getElementById('t2')
-  assert('[as] element: the same calls after attach()', calls.map(c => c.join(':')).join() === 'attach,icon:add:,noLabel::')
-  calls.length = 0
-  div.setAttribute('no-label', '')
-  await tick()
-  assert('[as] element: changes through a mutation observer', calls.length === 1 && calls[0].join() === 'noLabel,,')
+  element.setAttribute('no-label', '')
+  assert('a boolean attribute set: an empty value', calls.length === 1 && calls[0].join() === 'noLabel,,')
   captureConsole()
   class Missing extends WComponent { static observedAttributes = ['size']; attach () {} }
   WComponent.define('te-missing', Missing)

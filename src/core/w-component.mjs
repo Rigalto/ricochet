@@ -3,32 +3,26 @@
 
 /**
  * `WComponent`: a controller bound to a DOM element. `WComponent.define('like-button', LikeButton)` registers the
- * class for two syntaxes, which may be mixed in the same page:
+ * class of the **custom element** `<like-button>`, a native Custom Element in light DOM (no Shadow DOM): the browser
+ * mounts it as soon as it is in the page and its class is defined, even if the element was inserted before its module
+ * was loaded. `this.element` is the element.
  *
- * - the **custom element** `<like-button>`, a native Custom Element in light DOM (no Shadow DOM): the browser mounts
- *   it as soon as it is in the page and its class is defined, even if the element was inserted before its module was
- *   loaded;
- * - the **attribute** `<div as="like-button">` (or `<span as="…">`), mounted by `WComponent.render()`: the former
- *   syntax, kept during the migration.
- *
- * In both cases `this.element` is the element, and the component does the same work.
- *
- * - **Mounting**: the kernel creates the component, then calls `attach()`. `WComponent.render(element)` mounts the
- *   `[as]` elements of a subtree; `innerHTML(html)` replaces the content of the component and mounts what it holds.
- *   Custom elements are mounted by the browser, but not before the first `WComponent.render()` (called by `start()`):
- *   those of the initial page wait until the configuration items and the route are ready.
+ * - **Mounting**: the kernel creates the component, then calls `attach()`. Custom elements are mounted by the browser,
+ *   but not before the first `WComponent.render()` (called by `start()`): those of the initial page wait until the
+ *   configuration items and the route are ready. `innerHTML(html)` replaces the content of the component; the custom
+ *   elements it holds are mounted by the browser.
  * - **Detaching**: when the element leaves the page, the kernel releases every subscription, timer, animation, task,
  *   DOM listener and keyboard declaration of the component, then calls `detach()` if it exists. An element moved
  *   elsewhere in the page keeps its component.
  * - **Attributes**: a class that declares `static observedAttributes = ['icon', 'no-label']` gets
  *   `iconChanged(newValue, oldValue)` and `noLabelChanged(…)` called after `attach()` with the current values, then at
- *   each change: through `attributeChangedCallback` for a custom element, through a mutation observer for an `[as]`
- *   element. `observeAttributes()` does the same from `attach()`.
+ *   each change, through `attributeChangedCallback`. `observeAttributes()` does the same from `attach()`, for
+ *   attributes known only when the component runs.
  * - **Display**: a custom element is `inline` for the browser, like a `<span>`. The kernel gives each defined element
  *   `display: block`, like a `<div>`, in the `ricochet` cascade layer: the CSS of the application or of the component
  *   wins over it. A class may choose another value with `static display = 'inline'` (or `'flex'`, `'contents'`…).
- * - **Actions declared in HTML**: `clickDatasetHandler` reads `data-item`/`data-value`, `data-event`/`data-param`,
- *   `data-path`, `data-url` and `data-paste` on the clicked element and its parents.
+ * - **Actions declared in HTML**: `data-item`/`data-value`, `data-event`/`data-param`, `data-path`, `data-url` and
+ *   `data-paste` on the clicked element and its parents run without any handler (see the `actions` module).
  * - **Styles**: `WComponent.css(…)` adds CSS rules written next to the component (see the `css` module).
  *
  * @module w-component
@@ -37,7 +31,7 @@
 import {WController, setRenderer} from './w-controller.mjs'
 import {$global} from './global.mjs'
 import {keyboard} from './keyboard.mjs'
-import {runActions} from './actions.mjs'
+import './actions.mjs' // the actions declared in HTML (data-*): their click listeners
 import {css} from './css.mjs'
 import {trace} from './debug.mjs'
 
@@ -51,7 +45,6 @@ const camelCase = name => name.replace(/-([a-z0-9])/g, (_, c) => c.toUpperCase()
  */
 export class WComponent extends WController {
   static tags = {}
-  static detachObserver = null
   static #open = false // custom elements are mounted once the application has called render() (start() does)
   static #waiting = [] // custom elements connected before that
   static #displayRules = [] // default display of the custom elements, one rule per tag
@@ -66,33 +59,14 @@ export class WComponent extends WController {
   constructor (element) {
     super()
     this.element = element
-    this.clickDatasetHandler = this.clickDatasetHandler.bind(this)
     this.doubleClickHandler = this.doubleClickHandler.bind(this)
     this._timerdoubleClick = null
-
-    // one observer, for the whole page, detaches the components whose element leaves it
-    if (WComponent.detachObserver === null) {
-      WComponent.detachObserver = new MutationObserver(WComponent.#onRemoved)
-      WComponent.detachObserver.observe(document.body, {childList: true, subtree: true})
-    }
-  }
-
-  static #onRemoved (mutations) {
-    for (const mutation of mutations) {
-      for (const removed of mutation.removedNodes) {
-        if (removed.nodeType !== Node.ELEMENT_NODE || removed.isConnected) { continue } // moved, not removed
-        if (removed._component) { WComponent._detach(removed) }
-        for (const inner of removed.querySelectorAll('[as]')) {
-          if (inner._component) { WComponent._detach(inner) }
-        }
-      }
-    }
   }
 
   /**
-   * Registers the class of the components of a tag: the custom element `<tag>` and the elements with `as="<tag>"`
-   * are mounted with it. The tag must contain a `-` (`like-button`), as every custom element name.
-   * @param {string} tag - Name of the custom element, and value of the `as` attribute.
+   * Registers the class of the components of a tag: the custom element `<tag>` is mounted with it. The tag must
+   * contain a `-` (`like-button`), as every custom element name.
+   * @param {string} tag - Name of the custom element.
    * @param {Function} component - Class extending `WComponent`.
    */
   static define (tag, component) {
@@ -150,7 +124,7 @@ export class WComponent extends WController {
       WComponent.#waiting.push([element, Component])
       return
     }
-    WComponent.#mount(element, Component, element.localName)
+    WComponent.#mount(element, Component)
   }
 
   // a custom element leaves the page: detached at the end of the task, unless it came back (moved)
@@ -197,21 +171,9 @@ export class WComponent extends WController {
     return name.join('.')
   }
 
-  // mounts the component of one element, if it has an 'as' attribute
-  static _render (element) {
-    const tag = element.getAttribute('as')
-    if (tag === null) { return }
-    const Component = WComponent.tags[tag]
-    if (Component === undefined) {
-      console.error(`WComponent.render: the tag '${tag}' is not defined`)
-      return
-    }
-    if (element._component instanceof Component) { return }
-    WComponent.#mount(element, Component, tag)
-  }
-
   // creates the component of an element and attaches it
-  static #mount (element, Component, tag) {
+  static #mount (element, Component) {
+    const tag = element.localName
     if (element._component) { WComponent._detach(element) } // another class: the former component is fully released
     const component = new Component(element)
     element._component = component
@@ -223,13 +185,10 @@ export class WComponent extends WController {
     leaks.attached += 1
     component.attach()
     component._mounted = true
-    // the attributes declared by the class: current values now, then each change
-    const attributes = Component.observedAttributes ?? []
-    if (attributes.length === 0 || component.element === null) { return }
-    if (element.localName === tag && typeof customElements !== 'undefined' && customElements.get(tag) !== undefined) {
-      for (const attribute of attributes) { component._attributeChanged(attribute, element.getAttribute(attribute), null) }
-    } else {
-      component.observeAttributes(attributes)
+    // the attributes declared by the class: current values now, then each change (attributeChangedCallback)
+    if (component.element === null) { return }
+    for (const attribute of Component.observedAttributes ?? []) {
+      component._attributeChanged(attribute, element.getAttribute(attribute), null)
     }
   }
 
@@ -245,30 +204,25 @@ export class WComponent extends WController {
   }
 
   /**
-   * Mounts the components of an element and of every `[as]` element inside it. The first call also mounts the
-   * custom elements already in the page: until then, they wait, so that the application decides when its interface
-   * appears (`start()` calls it once the configuration items and the route are ready).
+   * Opens the mounting of the custom elements, at the first call: the custom elements already in the page are mounted
+   * then; until then, they wait, so that the application decides when its interface appears (`start()` calls it once
+   * the configuration items and the route are ready). Afterwards, the browser mounts each custom element as it enters
+   * the page.
    *
    * At the end of the task, a custom element of the content that no module defines is reported in the console, once
    * per tag: the module of its component is not imported. With `$global.debug.strict`, the error is thrown.
-   * @param {Element} [element=document.body] - Root of the elements to mount. `<body>` itself must not have `as`.
+   * @param {Element} [element=document.body] - Root of the content checked.
    */
   static render (element = document.body) {
-    if (element.tagName === 'BODY' && element.hasAttribute('as')) {
-      console.error('WComponent.render: <body> must not have an "as" attribute')
-      return
-    }
     if (!WComponent.#open) {
       // the first render() opens the mounting: the custom elements already in the page are mounted now, in their order
       WComponent.#open = true
       for (const [waiting, Component] of WComponent.#waiting.splice(0)) {
         if (waiting.isConnected && !(waiting._component instanceof Component)) {
-          WComponent.#mount(waiting, Component, waiting.localName)
+          WComponent.#mount(waiting, Component)
         }
       }
     }
-    WComponent._render(element)
-    for (const inner of element.querySelectorAll('[as]')) { WComponent._render(inner) }
     WComponent.#checkDefined(element)
   }
 
@@ -292,7 +246,8 @@ export class WComponent extends WController {
   }
 
   /**
-   * Replaces the content of the component, then mounts the components it holds.
+   * Replaces the content of the component; the browser mounts the custom elements it holds (a tag that no module
+   * defines is reported, see `render()`).
    * @param {string} html - The new content.
    */
   innerHTML (html) {
@@ -310,32 +265,7 @@ export class WComponent extends WController {
    */
   static css (rules, options) { return css(rules, options) }
 
-  // ------------------------------------------------------------------ actions declared in HTML
-
-  /**
-   * Runs the actions declared by the `data-*` attributes of an element: `data-item` + `data-value` set a
-   * configuration item, `data-event` (one or more names, separated by commas) + `data-param` (JSON) emit events,
-   * `data-path` navigates, `data-url` opens a new tab, `data-paste` copies a text.
-   * @param {DOMStringMap} dataset - The `dataset` of the element.
-   */
-  handleDataset (dataset) { runActions(dataset) }
-
-  /**
-   * Click handler that runs the `data-*` actions of the clicked element and of its parents, up to the element that
-   * listens, and calls their `notify(event, dataset)` method if they have one. Components of the former API use it;
-   * the click then stops there. The new components need no handler: see the `actions` module.
-   * @param {MouseEvent} e - The click.
-   */
-  clickDatasetHandler (e) {
-    e.stopPropagation()
-    let tag = e.target
-    while (tag !== null) {
-      if (Object.keys(tag.dataset).length > 0) { this.handleDataset(tag.dataset) }
-      if (typeof tag._component?.notify === 'function') { tag._component.notify(e, tag.dataset) }
-      if (tag === e.currentTarget) { break }
-      tag = tag.parentElement
-    }
-  }
+  // ------------------------------------------------------------------ double click
 
   /**
    * Tells a single click from a double click: calls `singleClick(e)` 400 ms after a click, or `doubleClick(e)` if a

@@ -11,7 +11,7 @@ browser recalculates styles once before the next frame, however many `<style>` e
 - **One block per call.** A syntax error, such as a missing `}`, only breaks the rules of its own block. Unbalanced
   braces are reported in the console, with the name of the block.
 - **A name for each block.** The `data-css` attribute of the `<style>` element holds the first selector of the
-  rules (`[as="game-aliens"]`), or the name given in the options: the inspector shows where each rule comes from.
+  rules (`game-aliens .ga-board`), or the name given in the options: the inspector shows where each rule comes from.
 - **Layers.** The components of Ricochet put their rules in the `ricochet` cascade layer. Rules outside any layer,
   which is the default for an application, always win over rules in a layer, whatever their specificity and their
   order: an application overrides the look of a kernel component without fighting its selectors.
@@ -20,7 +20,7 @@ browser recalculates styles once before the next frame, however many `<style>` e
 import {css} from 'ricochet/core/css.mjs'
 
 css(`
-[as="like-counter"] { font-weight: bold; }
+like-counter { font-weight: bold; }
 `)
 ```
 

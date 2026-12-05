@@ -15,7 +15,7 @@ globalThis.document = {
 
 describe('Css — one <style> per call, inserted at once', () => {
   head.length = 0
-  const a = css('[as="game-aliens"] { display: grid; }')
+  const a = css('game-aliens { display: grid; }')
   const b = css('.other { color: red; }')
   assert('each call adds its own element, without waiting', head.length === 2 && head[0] === a && head[1] === b)
   assert('the element is a <style>', a.tagName === 'STYLE')
@@ -25,10 +25,10 @@ describe('Css — one <style> per call, inserted at once', () => {
 describe('Css — name of the block', () => {
   const a = css(`
     /* the counter */
-    [as="like-counter"],
-    [as="like-button"] { font-weight: bold; }
+    like-counter,
+    like-button { font-weight: bold; }
     .x { color: red; }`)
-  assert('the first selector, on one line, comments removed', a.dataset.css === '[as="like-counter"], [as="like-button"]')
+  assert('the first selector, on one line, comments removed', a.dataset.css === 'like-counter, like-button')
   assert('an at-rule names the block', css('@media print { .x { display: none; } }').dataset.css === '@media print')
   assert('an explicit name wins', css('.x { color: red; }', {name: 'palette'}).dataset.css === 'palette')
   assert('a long selector is cut', css(`.${'a'.repeat(200)} { color: red; }`).dataset.css.length === 80)
@@ -47,9 +47,9 @@ describe('Css — unbalanced braces', () => {
   assert('a } before its {', !balancedBraces('.a } b: c; {'))
   assert('braces in comments and strings are ignored', balancedBraces('/* { */ .a::before { content: "}"; } .b { content: \'{\'; }'))
   captureConsole()
-  const style = css('[as="broken"] { color: red;')
+  const style = css('broken-block { color: red;')
   const lines = releaseConsole()
-  assert('reported with the name of the block', lines.some(l => l.includes("unbalanced braces in '[as=\"broken\"]'")))
+  assert('reported with the name of the block', lines.some(l => l.includes("unbalanced braces in 'broken-block'")))
   assert('the block is still added: the error stays inside it', style !== null && head.includes(style))
 })
 
