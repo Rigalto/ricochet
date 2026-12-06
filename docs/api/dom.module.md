@@ -21,10 +21,14 @@ Ricochet has no dependency, so it does not sanitize HTML by itself. The applicat
 at startup, for instance with DOMPurify:
 
 ```js
-import {setSanitizer} from 'ricochet/utils/dom.mjs'
+import {setSanitizer, SANITIZER_ALLOW} from 'ricochet/utils/dom.mjs'
 
-setSanitizer(html => DOMPurify.sanitize(html, {ADD_TAGS: ['use'], ADD_ATTR: ['target', 'icon']}))
+setSanitizer(html => DOMPurify.sanitize(html, {ADD_TAGS: SANITIZER_ALLOW.tags, ADD_ATTR: SANITIZER_ALLOW.attributes}))
 ```
+
+A sanitizer removes by default the tags and attributes it does not know: the custom elements of Ricochet among them.
+`SANITIZER_ALLOW` lists those that a content may hold, so that the sanitizer keeps them; the application adds its
+own (`ADD_TAGS: [...SANITIZER_ALLOW.tags, 'use']`).
 
 Until a sanitizer is registered, `sanitizeHtml()` escapes its input: the HTML is shown as text, never run.
 
@@ -34,6 +38,7 @@ Until a sanitizer is registered, `sanitizeHtml()` escapes its input: the HTML is
 | --- | --- | --- |
 | `escapeHtml` | function | Escapes `&`, `<`, `>` and `"` so that a text can be inserted in HTML, inside an element or an attribute. |
 | `unescapeHtml` | function | The inverse of `escapeHtml()`: replaces the entities `&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;`, `&nbsp;` and the numeric ones (`&#39;`, `&#x27;`) by their characters. Other named entities are left as they are. |
+| `SANITIZER_ALLOW` | const | The tags and attributes that a sanitizer must keep in a content: the components of Ricochet that a content may hold (`rc-icon`, `rc-image`, written by `markdownToHtml()` too) with their attributes, and `target` of the links that open in a new tab. Kept up to date with the components: a component meant to appear in a content is added here. |
 | `setSanitizer` | function | Registers the function used by `sanitizeHtml()`. Called once by the application, at startup. |
 | `sanitizeHtml` | function | Removes the dangerous parts (scripts, event handlers, `javascript:` links) of an HTML string of external origin, with the sanitizer registered by `setSanitizer()`. Without a registered sanitizer, the input is escaped. |
 | `createElementFromHTML` | function | Builds an element from an HTML string, without inserting it in the page. A `<template>` is used, so images are not loaded and elements such as `<tr>` or `<option>` are accepted. |

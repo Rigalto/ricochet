@@ -113,3 +113,27 @@ await describe('Theme — defined palettes', async () => {
   style.remove()
   assert('read again at each call', find('tu-game') === undefined)
 })
+
+await describe('Page — reset, printing, sanitizer', async () => {
+  await import('../../src/ui/all.mjs')
+  const first = document.head.querySelector('style')
+  assert('the order of the layers, first in the page', first?.textContent === '@layer reset, ricochet;')
+  const sandbox = document.createElement('div')
+  sandbox.innerHTML = '<h3 id="pg-h">t</h3><p id="pg-p">p</p><span id="pg-o" class="print-only-inline">o</span><span id="pg-n" class="not-printable">n</span>'
+  document.body.append(sandbox)
+  const style = id => getComputedStyle(document.getElementById(id))
+  assert('reset: a title has no margin', style('pg-h').marginTop === '0px' && style('pg-p').marginBottom === '0px')
+  assert('reset: border-box everywhere', style('pg-p').boxSizing === 'border-box')
+  assert('printing: print-only hidden on the screen, not-printable shown', style('pg-o').display === 'none' && style('pg-n').display !== 'none')
+  // a rule of the application, outside any layer, wins over the reset
+  const own = css('#pg-h { margin-top: 3px; }', {name: 'pg own'})
+  assert('the application wins over the reset', style('pg-h').marginTop === '3px')
+  own.remove()
+  sandbox.remove()
+  const {SANITIZER_ALLOW} = await import('../../src/utils/dom.mjs')
+  for (const tag of SANITIZER_ALLOW.tags) {
+    const attributes = customElements.get(tag)?.observedAttributes ?? []
+    assert(`sanitizer: ${tag} and its attributes are allowed`, customElements.get(tag) !== undefined &&
+      attributes.every(a => SANITIZER_ALLOW.attributes.includes(a)))
+  }
+})

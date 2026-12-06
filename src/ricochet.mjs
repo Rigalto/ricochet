@@ -32,7 +32,7 @@
  * | `loop`, `realClock`, `gameClock`, `Stopwatch` | [loop](loop.module.md), [clock](clock.module.md) |
  * | `displayMode`, `chooseDisplayMode` | [display](display.module.md) |
  * | `$global`, `quietEvents`, `addDebugSwitches`, `trace`, `addLog`, `countLeak`, `leakSnapshot`, `leakChanges` | [global](global.module.md), [debug](debug.module.md) |
- * | `escapeHtml`, `unescapeHtml`, `setSanitizer`, `sanitizeHtml`, `createElementFromHTML`, `createSvgElementFromHTML`, `loadScript`, `readClipboard`, `writeClipboard`, `svgToWidthHeight` | [dom](dom.module.md) |
+ * | `escapeHtml`, `unescapeHtml`, `setSanitizer`, `sanitizeHtml`, `SANITIZER_ALLOW`, `createElementFromHTML`, `createSvgElementFromHTML`, `loadScript`, `readClipboard`, `writeClipboard`, `svgToWidthHeight` | [dom](dom.module.md) |
  * | `markdownToHtml`, `markdownToText`, `markdownTargets` | [markdown](markdown.module.md) |
  *
  * The bus itself (`core/bus.mjs`) is not exported: components use `listen()` and `emit()`. The utilities (dates,
@@ -66,5 +66,5 @@ export {quietEvents, addDebugSwitches, trace, addLog, countLeak, leakSnapshot, l
 export {logRequest, maskSecrets} from './core/requests.mjs'
 export {pendingWrites, PendingWrites} from './core/pending.mjs'
 export {displayMode, chooseDisplayMode} from './core/display.mjs'
-export {escapeHtml, unescapeHtml, setSanitizer, sanitizeHtml, createElementFromHTML, createSvgElementFromHTML, loadScript, readClipboard, writeClipboard, svgToWidthHeight} from './utils/dom.mjs'
+export {escapeHtml, unescapeHtml, setSanitizer, sanitizeHtml, SANITIZER_ALLOW, createElementFromHTML, createSvgElementFromHTML, loadScript, readClipboard, writeClipboard, svgToWidthHeight} from './utils/dom.mjs'
 export {markdownToHtml, markdownToText, markdownTargets} from './utils/markdown.mjs'

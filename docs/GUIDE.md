@@ -242,10 +242,14 @@ document, a pasted image), register a sanitizer once, at startup. Ricochet does 
 dependency; [DOMPurify](https://github.com/cure53/DOMPurify) is a common choice:
 
 ```js
-import {setSanitizer} from 'ricochet/utils/dom.mjs'
+import {setSanitizer, SANITIZER_ALLOW} from 'ricochet/utils/dom.mjs'
 
-setSanitizer(html => DOMPurify.sanitize(html))
+setSanitizer(html => DOMPurify.sanitize(html, {ADD_TAGS: SANITIZER_ALLOW.tags, ADD_ATTR: SANITIZER_ALLOW.attributes}))
 ```
+
+A sanitizer removes the tags and attributes it does not know, and the components of Ricochet are among them:
+`SANITIZER_ALLOW` lists those that a content may hold (`rc-icon`, `rc-image`, the `target` of the links), so that the
+sanitizer keeps them. Add your own to the lists (`ADD_TAGS: [...SANITIZER_ALLOW.tags, 'use']`).
 
 Without a registered sanitizer, `sanitizeHtml()` shows the HTML as text and reports it in the console.
 

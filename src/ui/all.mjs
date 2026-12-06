@@ -33,7 +33,9 @@
  * | `RcDialog`, `showAlert`, `showConfirm`, `showProgress` | [rc-dialog](rc-dialog.module.md) |
  * | `RcFloatingBar`, `RcFloatingGroup`, `RcFloatingButton` | [rc-floating](rc-floating.module.md) |
  *
- * The module also brings the look of the tables, the class `rc-table` (see [table-style](table-style.module.md)).
+ * The module also brings the look of the tables, the class `rc-table` (see [table-style](table-style.module.md)), and
+ * the base of the page: the reset of the styles of the browser and the classes of printing, `not-printable` and
+ * `print-only-*` (see [page-style](page-style.module.md)).
  *
  * @module all
  * @category entry
@@ -59,4 +61,5 @@ export {RcBreadcrumb, RcCrumb} from './rc-breadcrumb.mjs'
 export {RcMonth} from './rc-month.mjs'
 export {RcDialog, showAlert, showConfirm, showProgress} from './rc-dialog.mjs'
 export {RcFloatingBar, RcFloatingGroup, RcFloatingButton} from './rc-floating.mjs'
+import './page-style.mjs'
 import './table-style.mjs'

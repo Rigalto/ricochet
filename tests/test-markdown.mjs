@@ -6,6 +6,7 @@
 
 import {describe, assert} from './kernel.mjs'
 import {markdownToHtml, markdownToText, markdownTargets} from '../src/utils/markdown.mjs'
+import {SANITIZER_ALLOW} from '../src/utils/dom.mjs'
 
 const md = (text, options) => markdownToHtml(text, options)
 const p = html => `<p>${html}</p>`
@@ -123,4 +124,17 @@ describe('Markdown — text and targets', () => {
   assert('the targets of links and images, once each, in order',
     markdownTargets('[a](#card/x) ![b|50](b.png) [c](https://c.fr) [a again](#card/x)').join() === '#card/x,b.png,https://c.fr')
   assert('… not an escaped bracket, nor in a formula', markdownTargets('\\[a](x) $$[b](y)$$ [c](z)').join() === 'z')
+})
+
+describe('Markdown — a sanitizer keeps what it writes', () => {
+  // every tag and attribute that markdownToHtml() writes, beyond the HTML that a sanitizer keeps by default, is listed
+  // in SANITIZER_ALLOW: otherwise a content converted then sanitized would lose it
+  const image = (src, alt) => `<rc-image source="files" ref="${src}" alt="${alt}"></rc-image>`
+  const html = md(':save: [site](https://example.org) ![photo|50](a.png)', {image})
+  const tags = [...html.matchAll(/<(rc-[a-z-]+)/g)].map(m => m[1])
+  const attributes = [...html.matchAll(/<(?:rc-[a-z-]+|a)\s([^>]*)>/g)].flatMap(m => [...m[1].matchAll(/([a-z-]+)=/g)].map(a => a[1]))
+  assert('the custom elements written', tags.length === 2 && tags.every(t => SANITIZER_ALLOW.tags.includes(t)))
+  const usual = ['href', 'rel', 'alt', 'width', 'height', 'class', 'style', 'title']
+  assert('their attributes, and target', attributes.includes('target') &&
+    attributes.every(a => usual.includes(a) || SANITIZER_ALLOW.attributes.includes(a)))
 })

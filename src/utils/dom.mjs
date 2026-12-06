@@ -21,10 +21,14 @@
  * at startup, for instance with DOMPurify:
  *
  * ```js
- * import {setSanitizer} from 'ricochet/utils/dom.mjs'
+ * import {setSanitizer, SANITIZER_ALLOW} from 'ricochet/utils/dom.mjs'
  *
- * setSanitizer(html => DOMPurify.sanitize(html, {ADD_TAGS: ['use'], ADD_ATTR: ['target', 'icon']}))
+ * setSanitizer(html => DOMPurify.sanitize(html, {ADD_TAGS: SANITIZER_ALLOW.tags, ADD_ATTR: SANITIZER_ALLOW.attributes}))
  * ```
+ *
+ * A sanitizer removes by default the tags and attributes it does not know: the custom elements of Ricochet among them.
+ * `SANITIZER_ALLOW` lists those that a content may hold, so that the sanitizer keeps them; the application adds its
+ * own (`ADD_TAGS: [...SANITIZER_ALLOW.tags, 'use']`).
  *
  * Until a sanitizer is registered, `sanitizeHtml()` escapes its input: the HTML is shown as text, never run.
  *
@@ -54,6 +58,16 @@ export const unescapeHtml = text => String(text).replace(/&(#x[\da-f]+|#\d+|[a-z
     return code <= 0x10ffff ? String.fromCodePoint(code) : entity
   }
   return HTML_ENTITIES[name.toLowerCase()] ?? entity
+})
+
+/**
+ * The tags and attributes that a sanitizer must keep in a content: the components of Ricochet that a content may hold
+ * (`rc-icon`, `rc-image`, written by `markdownToHtml()` too) with their attributes, and `target` of the links that
+ * open in a new tab. Kept up to date with the components: a component meant to appear in a content is added here.
+ */
+export const SANITIZER_ALLOW = Object.freeze({
+  tags: Object.freeze(['rc-icon', 'rc-image']),
+  attributes: Object.freeze(['icon', 'size', 'label', 'source', 'ref', 'alt', 'width', 'height', 'target'])
 })
 
 let sanitizer = null

@@ -33,4 +33,6 @@ Importing a component alone (`ricochet/ui/rc-select.mjs`) stays possible: it imp
 | `RcDialog`, `showAlert`, `showConfirm`, `showProgress` | [rc-dialog](rc-dialog.module.md) |
 | `RcFloatingBar`, `RcFloatingGroup`, `RcFloatingButton` | [rc-floating](rc-floating.module.md) |
 
-The module also brings the look of the tables, the class `rc-table` (see [table-style](table-style.module.md)).
+The module also brings the look of the tables, the class `rc-table` (see [table-style](table-style.module.md)), and
+the base of the page: the reset of the styles of the browser and the classes of printing, `not-printable` and
+`print-only-*` (see [page-style](page-style.module.md)).
