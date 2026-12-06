@@ -23,6 +23,7 @@ Small functions on numbers: bounds, interpolation, angles, rounding. Their names
 | `splitNumber(value)` | `{int, fract}`: the integer part (towards minus infinity) and the rest |
 | `isPowerOfTwo(n)` | `true` for 1, 2, 4, 8… |
 | `isNumber(value)`, `toNumber(value, fallback)` | a finite number (or a string holding one), and its value |
+| `toInteger(value, options)` | an integer read from a value (a configuration item…), rounded to a step and kept between bounds |
 
 ```javascript
 import {clamp, lerp, damp} from 'ricochet/ricochet-utils.mjs'
@@ -54,6 +55,7 @@ camera.x = damp(camera.x, target.x, 8, dt / 1000) // the same smoothness at 30 a
 | `isPowerOfTwo` | function | Tells whether an integer is a power of two. |
 | `isNumber` | function | Tells whether a value is a finite number, or a string holding one (`'3.5'`, `' -2 '`). |
 | `toNumber` | function | Reads a number. |
+| `toInteger` | function | Reads an integer, such as a setting kept in a configuration item: the number is rounded to the nearest multiple of `step`, then brought between `min` and `max`. A value that is not a number (`undefined`, `''`, `'abc'`) gives `fallback`, as it is. |
 
 ## Details
 
@@ -272,3 +274,20 @@ Reads a number.
 | `fallback` | number | `0` | Result when the value is not a finite number. |
 
 **Returns** `number` The number.
+
+### toInteger()
+
+Reads an integer, such as a setting kept in a configuration item: the number is rounded to the nearest multiple of
+`step`, then brought between `min` and `max`. A value that is not a number (`undefined`, `''`, `'abc'`) gives
+`fallback`, as it is.
+
+```javascript
+const width = toInteger(items['app-width'], {fallback: 512, min: 64, max: 2048, step: 8}) // '515' → 512
+```
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `value` | * | A number, or a string holding one. |
+| `options` | {fallback: number, min: number, max: number, step: number} | `fallback`: the result when the value is not a number (default 0); `min`, `max`: the bounds (default: none); `step`: the integers allowed are its multiples (default 1). |
+
+**Returns** `number` The integer.

@@ -13,7 +13,7 @@ import {
   formatDuration, convertDate,
   deburr, foldCase, upperFirst, truncateMiddle, countWords, indexesOf, urlHost, formatNumber,
   clamp, isBetween, approxEqual, lerp, inverseLerp, mapLinear, damp, smoothstep, smootherstep, cosineInterpolate,
-  sigmoid, degToRad, radToDeg, euclideanModulo, roundTo, splitNumber, isPowerOfTwo, isNumber, toNumber,
+  sigmoid, degToRad, radToDeg, euclideanModulo, roundTo, splitNumber, isPowerOfTwo, isNumber, toNumber, toInteger,
   Random, random, entropy, PerlinNoise, ValueNoise, Complex, djb2, djb2String, sha256,
   clearObject, removeWhere, removeUnordered, firstOf, IdGenerator, createIdGenerator, uniqueId,
   debounce, throttle, promiseState
@@ -33,7 +33,7 @@ const spaces = text => text.replace(/\s/g, ' ') // Intl writes no-break spaces
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
 describe('Utils — entry point', () => {
-  assert('106 exports', Object.keys(utils).length === 106)
+  assert('107 exports', Object.keys(utils).length === 107)
   assert('every export is defined', Object.values(utils).every(v => v !== undefined))
 })
 
@@ -113,6 +113,9 @@ describe('Utils — date: durations', () => {
   assert('formatDuration in English', formatDuration(90061000, {locale: 'en'}) === '1 day, 1 hour, 1 minute, and 1 second')
   assert('formatDuration short', spaces(formatDuration(3 * 3600000 + 60000, {locale: 'fr', style: 'short'})) === '3 h 1 min')
   assert('formatDuration below a second', formatDuration(400, {locale: 'en'}) === '0 seconds')
+  assert('formatDuration as a clock', formatDuration(65400, {style: 'clock'}) === '1:05' && formatDuration(0, {style: 'clock'}) === '0:00')
+  assert('… from one hour, the days in the hours', formatDuration(3723000, {style: 'clock'}) === '1:02:03' &&
+    formatDuration(86400000 + 60000, {style: 'clock'}) === '24:01:00')
 })
 
 // ---------------------------------------------------------------------------------------------- string and dom
@@ -175,6 +178,9 @@ describe('Utils — math', () => {
   assert('isNumber', isNumber(3) && isNumber('3.5') && isNumber(' -2 ') && !isNumber('') && !isNumber('3a') &&
     !isNumber(NaN) && !isNumber(Infinity) && !isNumber(null))
   assert('toNumber', toNumber('3.5') === 3.5 && toNumber('x') === 0 && toNumber(undefined, -1) === -1)
+  assert('toInteger: rounded, kept between the bounds', toInteger('3.6') === 4 && toInteger(' 12 ', {max: 10}) === 10 && toInteger(-5, {min: 0}) === 0)
+  assert('toInteger: the fallback, as it is', toInteger('', {fallback: 7, min: 10}) === 7 && toInteger(undefined) === 0 && toInteger('12abc', {fallback: 1}) === 1)
+  assert('toInteger: a step', toInteger('515', {step: 8}) === 512 && toInteger(13, {step: 8, min: 16, max: 64}) === 16)
 })
 
 // ---------------------------------------------------------------------------------------------- random

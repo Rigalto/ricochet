@@ -23,6 +23,7 @@
  * | `splitNumber(value)` | `{int, fract}`: the integer part (towards minus infinity) and the rest |
  * | `isPowerOfTwo(n)` | `true` for 1, 2, 4, 8… |
  * | `isNumber(value)`, `toNumber(value, fallback)` | a finite number (or a string holding one), and its value |
+ * | `toInteger(value, options)` | an integer read from a value (a configuration item…), rounded to a step and kept between bounds |
  *
  * ```javascript
  * import {clamp, lerp, damp} from 'ricochet/ricochet-utils.mjs'
@@ -211,3 +212,22 @@ export const isNumber = value => {
  * @returns {number} The number.
  */
 export const toNumber = (value, fallback = 0) => isNumber(value) ? Number(value) : fallback
+
+/**
+ * Reads an integer, such as a setting kept in a configuration item: the number is rounded to the nearest multiple of
+ * `step`, then brought between `min` and `max`. A value that is not a number (`undefined`, `''`, `'abc'`) gives
+ * `fallback`, as it is.
+ *
+ * ```javascript
+ * const width = toInteger(items['app-width'], {fallback: 512, min: 64, max: 2048, step: 8}) // '515' → 512
+ * ```
+ * @param {*} value - A number, or a string holding one.
+ * @param {{fallback: number, min: number, max: number, step: number}} [options] - `fallback`: the result when the value
+ *   is not a number (default 0); `min`, `max`: the bounds (default: none); `step`: the integers allowed are its
+ *   multiples (default 1).
+ * @returns {number} The integer.
+ */
+export const toInteger = (value, {fallback = 0, min = -Infinity, max = Infinity, step = 1} = {}) => {
+  if (!isNumber(value)) { return fallback }
+  return clamp(Math.round(Number(value) / step) * step, min, max)
+}

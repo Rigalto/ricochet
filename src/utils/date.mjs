@@ -48,7 +48,7 @@
  * | `dayOfWeek(date)` | 1 for Monday to 7 for Sunday (ISO) |
  * | `startOfWeek(date)`, `startOfMonth(date)` | the Monday of the week, the first day of the month |
  * | `isLeapYear(year)`, `getDaysInMonth(year, month)` | the calendar |
- * | `splitDuration(ms)`, `formatDuration(ms, options)` | a duration in days, hours, minutes and seconds |
+ * | `splitDuration(ms)`, `formatDuration(ms, options)` | a duration in days, hours, minutes and seconds, or as a clock (`1:05`) |
  *
  * ## Temporal
  *
@@ -355,14 +355,21 @@ export const splitDuration = milliseconds => {
 const DURATION_UNITS = [['days', 'day'], ['hours', 'hour'], ['minutes', 'minute'], ['seconds', 'second']]
 
 /**
- * Writes a duration in a language: `'2 jours, 3 heures et 5 secondes'`. Units equal to zero are left out.
+ * Writes a duration in a language: `'2 jours, 3 heures et 5 secondes'`. Units equal to zero are left out. With the
+ * style `'clock'`, the duration is written as a stopwatch shows it: `'1:05'` (minutes and seconds), `'1:02:03'` from
+ * one hour (the days count in the hours), the milliseconds left out.
  * @param {number} milliseconds - The duration, in milliseconds; below a second, it is written in seconds.
  * @param {{locale: string, style: string}} [options] - `locale`: the language, default that of the browser; `style`:
- *   `'long'` (default, `3 heures`), `'short'` (`3 h`) or `'narrow'` (`3h`).
+ *   `'long'` (default, `3 heures`), `'short'` (`3 h`), `'narrow'` (`3h`) or `'clock'` (`1:05`).
  * @returns {string} The duration written.
  */
 export const formatDuration = (milliseconds, {locale, style = 'long'} = {}) => {
   const parts = splitDuration(milliseconds)
+  if (style === 'clock') {
+    const hours = parts.days * 24 + parts.hours
+    const seconds = pad(parts.seconds, 2)
+    return hours > 0 ? `${hours}:${pad(parts.minutes, 2)}:${seconds}` : `${parts.minutes}:${seconds}`
+  }
   const texts = DURATION_UNITS
     .filter(([field]) => parts[field] > 0)
     .map(([field, unit]) => new Intl.NumberFormat(locale, {style: 'unit', unit, unitDisplay: style}).format(parts[field]))

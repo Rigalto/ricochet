@@ -48,7 +48,7 @@ Any other character is written as it is, and so is a text between apostrophes: `
 | `dayOfWeek(date)` | 1 for Monday to 7 for Sunday (ISO) |
 | `startOfWeek(date)`, `startOfMonth(date)` | the Monday of the week, the first day of the month |
 | `isLeapYear(year)`, `getDaysInMonth(year, month)` | the calendar |
-| `splitDuration(ms)`, `formatDuration(ms, options)` | a duration in days, hours, minutes and seconds |
+| `splitDuration(ms)`, `formatDuration(ms, options)` | a duration in days, hours, minutes and seconds, or as a clock (`1:05`) |
 
 ## Temporal
 
@@ -89,7 +89,7 @@ dateDifference('1990-05-14', today()).years // 36
 | `formatDate` | function | Writes a date in another format. |
 | `convertDate` | function | Rewrites a date from one format to another (see the patterns of the module), in one call: `parseDate()` then `formatDate()`. |
 | `splitDuration` | function | Splits a duration. |
-| `formatDuration` | function | Writes a duration in a language: `'2 jours, 3 heures et 5 secondes'`. Units equal to zero are left out. |
+| `formatDuration` | function | Writes a duration in a language: `'2 jours, 3 heures et 5 secondes'`. Units equal to zero are left out. With the style `'clock'`, the duration is written as a stopwatch shows it: `'1:05'` (minutes and seconds), `'1:02:03'` from one hour (the days count in the hours), the milliseconds left out. |
 
 ## Details
 
@@ -324,11 +324,13 @@ Splits a duration.
 
 ### formatDuration()
 
-Writes a duration in a language: `'2 jours, 3 heures et 5 secondes'`. Units equal to zero are left out.
+Writes a duration in a language: `'2 jours, 3 heures et 5 secondes'`. Units equal to zero are left out. With the
+style `'clock'`, the duration is written as a stopwatch shows it: `'1:05'` (minutes and seconds), `'1:02:03'` from
+one hour (the days count in the hours), the milliseconds left out.
 
 | Parameter | Type | Description |
 | --- | --- | --- |
 | `milliseconds` | number | The duration, in milliseconds; below a second, it is written in seconds. |
-| `options` | {locale: string, style: string} | `locale`: the language, default that of the browser; `style`: `'long'` (default, `3 heures`), `'short'` (`3 h`) or `'narrow'` (`3h`). |
+| `options` | {locale: string, style: string} | `locale`: the language, default that of the browser; `style`: `'long'` (default, `3 heures`), `'short'` (`3 h`), `'narrow'` (`3h`) or `'clock'` (`1:05`). |
 
 **Returns** `string` The duration written.
