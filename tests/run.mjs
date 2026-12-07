@@ -39,6 +39,7 @@ const REGISTRY = [
   {name: 'DriveFiles', file: './test-drive-files.mjs'},
   {name: 'DriveText', file: './test-drive-text.mjs'},
   {name: 'GoogleTasks', file: './test-google-tasks.mjs'},
+  {name: 'HomeAssistant', file: './test-home-assistant.mjs'},
   {name: 'DocTool', file: './test-doc-tool.mjs'},
 ]
 

@@ -308,6 +308,11 @@ palettes and themes, the UI components `rc-*`, unit and browser tests.
    the application declares its tables); the tasks of the user in Google Tasks, read and changed
    (`ricochet/adapters/google-tasks.mjs`). To come: a store of data records (`data`), with the changes made elsewhere
    taken back.
+3. **Home automation.** Done: the connection to a Home Assistant of the local network by its WebSocket API, with a
+   long-lived token kept in the store of secrets: the states of the entities kept up to date, the devices and the
+   entities of the registries (a device found by its MAC or IEEE address, or by its name), the actions, and the values
+   as fields of the table `ha` for `data-field` (`ricochet/adapters/home-assistant.mjs`). Tested with a fake server:
+   to try with a real Home Assistant.
 
 The demos and the documentation are gathered on the home page,
 [rigalto.github.io/ricochet](https://rigalto.github.io/ricochet/).
