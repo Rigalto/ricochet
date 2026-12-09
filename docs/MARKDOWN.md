@@ -21,7 +21,7 @@ A block is recognised by the start of its line. Blocks are separated by a blank 
 | Nested list | indent the marker by 2 spaces | Two levels at most. |
 | Quote / note | `> text` | Every line of the block starts with `>`. |
 | Code block | ```` ``` ```` … ```` ``` ```` | An optional language name may follow the opening fence. |
-| Table | `\| a \| b \|` then `\| --- \| --- \|` | The second line is required; `:---`, `:---:`, `---:` set the alignment. |
+| Table | `\| a \| b \|` then `\| --- \| --- \|` | The second line is required; `:---`, `:---:`, `---:` set the alignment. A first line with empty cells only (`\| \| \|`) gives a table without a header. |
 | Separator | `---` | Must follow a blank line (otherwise it would turn the line above into a heading). |
 
 A list item may continue on the next lines if they are indented by 2 spaces. A blank line between two items does not

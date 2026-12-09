@@ -328,8 +328,10 @@ export const markdownToHtml = (source, options = {}) => {
       if (table === null && TABLE_SEPARATOR.test(lines[i + 1] ?? '')) {
         closeAll()
         const align = splitCells(lines[i + 1]).map(alignment)
-        const head = splitCells(line).map((cell, c) => `<th${align[c] ?? ''}>${inline(cell, options)}</th>`)
-        html.push(`<table><thead><tr>${head.join('')}</tr></thead><tbody>`)
+        const titles = splitCells(line)
+        const head = titles.map((cell, c) => `<th${align[c] ?? ''}>${inline(cell, options)}</th>`)
+        // a header line with no text: no header at all
+        html.push(titles.some(cell => cell.trim() !== '') ? `<table><thead><tr>${head.join('')}</tr></thead><tbody>` : '<table><tbody>')
         table = {align}
         i += 1 // the separator line is consumed
         continue

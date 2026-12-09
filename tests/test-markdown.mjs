@@ -27,6 +27,8 @@ describe('Markdown — blocks', () => {
   assert('separator', md('a\n\n---') === `${p('a')}\n<hr>`)
   const table = md('| a | b |\n| :--- | ---: |\n| 1 | 2 |')
   assert('table', table.includes('<th style="text-align: left">a</th>') && table.includes('<td style="text-align: right">2</td>'))
+  assert('table: an empty header line gives no header', md('| | |\n| --- | --- |\n| 1 | 2 |').replace(/\n/g, '') === '<table><tbody><tr><td>1</td><td>2</td></tr></tbody></table>' &&
+    md('|  |  |\n| --- | --- |\n| 1 | 2 |').startsWith('<table><tbody>') && md('| | b |\n| --- | --- |\n| 1 | 2 |').includes('<thead>'))
 })
 
 describe('Markdown — inline', () => {
